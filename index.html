@@ -4191,6 +4191,7 @@ function waEstado(){
   if(!st.tem_token)return ['warn','Conector não instalado'];
   if(st.estado==='conectado')return ['ok','Conectado'+(st.numero?' ('+esc(maskTel(String(st.numero).replace(/^55/,''))) +')':'')];
   if(st.estado==='qr')return ['warn','Esperando ler o QR Code'];
+  if(st.nuvem)return ['bad','Nuvem sem resposta: o servidor precisa ser verificado'];
   return ['bad','Computador da loja desligado ou programa fechado'];
 }
 /* ----- fila do WhatsApp automático: separada por assunto, com para quem vai, quando sai e a mensagem ----- */
