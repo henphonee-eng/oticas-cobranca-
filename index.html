@@ -4723,7 +4723,7 @@ function viewWaChat(){
   wcGarante();
   if(WC.msgs===null)return pageHead('Conversas do WhatsApp','')+'<p class="sub">Carregando...</p>';
   const st=WC.st||{},cs=wcConvs(),c=cs.find(x=>x.k===WC.sel);
-  const aviso=st.estado==='sem_conector'?'<p class="sub" style="margin:0 0 10px;color:var(--warn)">Para usar as conversas, instale o conector no computador da loja (menu WhatsApp Automático).</p>':st.estado&&st.estado!=='conectado'?'<p class="sub" style="margin:0 0 10px;color:var(--warn)">O conector do computador da loja está desligado. As mensagens só chegam e saem com ele ligado.</p>':'';
+  const aviso=st.estado==='sem_conector'?'<p class="sub" style="margin:0 0 10px;color:var(--warn)">Para usar as conversas, instale o conector no computador da loja (menu WhatsApp Automático).</p>':st.estado&&st.estado!=='conectado'?'<p class="sub" style="margin:0 0 10px;color:var(--warn)">'+(st.nuvem?'O WhatsApp na nuvem não está respondendo agora. As mensagens chegam e saem assim que a conexão voltar.':'O conector do computador da loja está desligado. As mensagens só chegam e saem com ele ligado.')+'</p>':'';
   const N=WC.novo;
   const novo=N?'<div class="card" style="gap:10px;margin-bottom:12px"><b>Nova conversa</b>'+
     '<div class="field"><span>Cliente já cadastrado (opcional)</span><input type="search" id="wc-ncli" list="wc-clis" value="'+esc(N.busca)+'" placeholder="Digite o nome ou o WhatsApp do cliente" autocomplete="off"><datalist id="wc-clis">'+wcClientesOpc().map(o=>'<option value="'+esc(o.l)+'"></option>').join('')+'</datalist>'+(N.cliente_id?'<span class="sub" style="margin-top:4px">Cliente selecionado. Nome e WhatsApp preenchidos abaixo.</span>':'')+'</div>'+
