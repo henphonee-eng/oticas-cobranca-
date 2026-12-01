@@ -16,7 +16,7 @@ begin
   ts := (a.data + a.hora) at time zone 'America/Recife';
   tel_f := case when length(a.whatsapp)=13 then '('||substr(a.whatsapp,3,2)||') '||substr(a.whatsapp,5,5)||'-'||substr(a.whatsapp,10) when length(a.whatsapp)=12 then '('||substr(a.whatsapp,3,2)||') '||substr(a.whatsapp,5,4)||'-'||substr(a.whatsapp,9) else a.whatsapp end;
   orig := case when coalesce(a.origem,'')='equipe' then 'cadastrado pela equipe' when coalesce(a.origem,'')='' then 'pelo link de agendamento' when a.origem='meta' then 'pelo anúncio' else 'pelo link de agendamento' end;
-  txt := '📅 Novo exame de vista agendado na '||nome_o||E'!\n\n👤 '||initcap(lower(a.nome))||E'\n📱 '||tel_f||E'\n🗓️ '||dias[extract(dow from a.data)::int+1]||' ('||to_char(a.data,'DD/MM')||'), às '||to_char(a.hora,'HH24:MI')||E'\n🔎 '||orig||E'\n\nPara não receber mais avisos, responda SAIR.';
+  txt := '📅 Novo exame de vista agendado na '||nome_o||E'!\n\n👤 '||initcap(lower(a.nome))||E'\n📱 '||tel_f||E'\n🗓️ '||dias[extract(dow from a.data)::int+1]||' ('||to_char(a.data,'DD/MM')||'), às '||to_char(a.hora,'HH24:MI')||E'\n🔎 '||orig;
   for n in select jsonb_array_elements_text(c.tpl->'avisar') loop
     t := wa_tel(n); if t is null then continue; end if;
     insert into wa_fila(otica_id,cliente_id,cliente_nome,tipo,telefone,texto,ref,status,enviar_apos,expira_em)
