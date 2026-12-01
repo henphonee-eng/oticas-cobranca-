@@ -101,7 +101,7 @@ begin
   orig := case when coalesce(a.origem,'')='equipe' then 'cadastrado pela equipe' when coalesce(a.origem,'')='' then 'pelo link de agendamento' when a.origem='meta' then 'pelo anúncio' else 'pelo link de agendamento' end;
   loc := ex_local_nome_ag(a, c);
   txt := '📅 Novo exame de vista agendado na '||nome_o||E'!\n\n👤 '||initcap(lower(a.nome))||E'\n📱 '||tel_f||E'\n🗓️ '||dias[extract(dow from a.data)::int+1]||' ('||to_char(a.data,'DD/MM')||'), às '||to_char(a.hora,'HH24:MI')
-    ||case when coalesce(loc,'')<>'' then E'\n📍 '||loc else '' end||E'\n🔎 '||orig||E'\n\nPara não receber mais avisos, responda SAIR.';
+    ||case when coalesce(loc,'')<>'' then E'\n📍 '||loc else '' end||E'\n🔎 '||orig;
   for n in select jsonb_array_elements_text(c.tpl->'avisar') loop
     t := wa_tel(n); if t is null then continue; end if;
     insert into wa_fila(otica_id,cliente_id,cliente_nome,tipo,telefone,texto,ref,status,enviar_apos,expira_em)

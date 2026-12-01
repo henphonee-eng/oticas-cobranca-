@@ -54,7 +54,7 @@ create or replace function public.wa_brl(c numeric) returns text language sql im
   select 'R$ '||regexp_replace(trunc(c/100)::bigint::text,'(\d)(?=(\d{3})+$)','\1.','g')||','||lpad((abs(c)::bigint % 100)::text,2,'0')
 $$;
 create or replace function public.wa_rodape(t text) returns text language sql immutable set search_path=public as $$
-  select case when t ilike '%responda sair%' then t else t||E'\n\nPara não receber mais avisos, responda SAIR.' end
+  select t
 $$;
 create or replace function public.wa_render(t text, v jsonb) returns text language plpgsql immutable set search_path=public as $$
 declare r text := t; k text; x text;
