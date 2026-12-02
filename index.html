@@ -2133,9 +2133,9 @@ function repDelta(cur,prev,inv,pct){
   const up=p>0,good=inv?!up:up;
   return '<span class="bi-d"><i class="bi-ar '+(good?'g':'b')+'">'+(up?'▲':'▼')+'</i>'+(up?'+':'')+p+'% <small>vs. mês anterior</small></span>';
 }
-function repVar(cur,prev,inv,money,pct){
+function repVar(cur,prev,inv,money,pct,semVar){
   const f=v=>v==null?'-':pct?v+'%':money?brl(v):String(v);
-  let d='';if(cur!=null&&prev!=null){if(pct){const x=cur-prev;d=x?(x>0?'+':'')+x+' p.p.':'='}else if(prev){const p=Math.round((cur-prev)/Math.abs(prev)*100);d=p?(p>0?'+':'')+p+'%':'='}else d=cur?'novo':'='}
+  let d='';if(!semVar&&cur!=null&&prev!=null){if(pct){const x=cur-prev;d=x?(x>0?'+':'')+x+' p.p.':'='}else if(prev){const p=Math.round((cur-prev)/Math.abs(prev)*100);d=p?(p>0?'+':'')+p+'%':'='}else d=cur?'novo':'='}
   const good=d&&d!=='='&&d!=='novo'?((d[0]==='+')!==!!inv):null;
   return '<td>'+f(prev)+'</td><td><b>'+f(cur)+'</b></td><td class="'+(good===null?'':good?'rep-up':'rep-dn')+'">'+d+'</td>';
 }
@@ -2144,6 +2144,8 @@ function viewRelatorios(){
   const m=ui.rm||(ui.rm=todayStr().slice(0,7)),r=repRange(m),cur=repCalc(r.a,r.b),prev=repCalc(r.pa,r.pb);
   repLoad(r);
   const pmN=fmtMes(r.pm);
+  // mês anterior completo (na comparação, o mês atual só vai até hoje)
+  const pl=r.pm+'-'+pad(new Date(+r.pm.slice(0,4),+r.pm.slice(5,7),0).getDate()),pFull=repCalc(r.pa,pl);
   // vendas por dia do mês
   const dias=[];for(let d=r.a;d<=r.last;d=addDays(d,1))dias.push({a:d,b:d,lbl:d.slice(8,10),tip:fmtDate(d)});
   const sv=dias.map(x=>sumT(cur.vs.filter(v=>v.data===x.a))),sr=dias.map(x=>sumV(cur.rec.filter(y=>y.p.pagoEm===x.a)));
@@ -2164,10 +2166,10 @@ function viewRelatorios(){
     vendHtml='<div class="bi-card"><div class="bi-ch"><h3>Vendas por vendedor</h3></div>'+biHBars(rows,'c1','Nenhuma venda neste mês.')+'</div>'}
   // exames e WhatsApp (vêm do servidor)
   const exIn=(l,a,b)=>(l||[]).filter(x=>biIn(x.data,a,b));
-  const exC=REP.ex?exIn(REP.ex,r.a,r.b):null,exP=REP.ex?exIn(REP.ex,r.pa,r.pb):null;
+  const exC=REP.ex?exIn(REP.ex,r.a,r.b):null,exP=REP.ex?exIn(REP.ex,r.pa,pl):null;
   const exN=l=>l?l.filter(x=>x.status!=='cancelado').length:null,exV=l=>l?l.filter(x=>x.status==='compareceu').length:null,exF=l=>l?l.filter(x=>x.status==='faltou').length:null;
   const waIn=(a,b)=>REP.wa?REP.wa.filter(x=>x.enviado_em&&biIn(ymd(new Date(x.enviado_em)),a,b)).length:null;
-  const waC=waIn(r.a,r.b),waP=waIn(r.pa,r.pb);
+  const waC=waIn(r.a,r.b),waP=waIn(r.pa,pl);
   let extra='';
   if(modOn('exames')){
     const st=exC?[['Agendados',exC.filter(x=>x.status==='agendado'||x.status==='confirmado').length],['Compareceram',exV(exC)],['Faltaram',exF(exC)],['Cancelados',exC.filter(x=>x.status==='cancelado').length]]:[];
@@ -2182,7 +2184,7 @@ function viewRelatorios(){
   // resumo escrito
   const ins=[];
   const pv=(c,p)=>p?Math.round((c-p)/Math.abs(p)*100):null;
-  const x1=pv(cur.vend,prev.vend);
+  const x1=r.atual?null:pv(cur.vend,pFull.vend);
   ins.push(cur.n?'Foram '+plural(cur.n,'venda','vendas')+', somando '+brl(cur.vend)+(x1!=null&&x1?' ('+(x1>0?'+':'')+x1+'% em relação a '+pmN.toLowerCase()+')':'')+'.':'Nenhuma venda registrada no mês.');
   const mx=Math.max.apply(null,sv.concat([0]));if(mx>0){const i=sv.indexOf(mx);ins.push('O melhor dia de vendas foi '+fmtDate(dias[i].a)+', com '+brl(mx)+'.')}
   if(top.length)ins.push('O item que mais vendeu foi '+top[0].n+' ('+top[0].l+').');
@@ -2192,10 +2194,10 @@ function viewRelatorios(){
   if(cur.desp)ins.push('O lucro do mês (recebido menos contas pagas) foi de '+brl(cur.lucro)+(desp.length?'. A maior despesa foi '+desp[0].n+' ('+desp[0].l+')':'')+'.');
   if(cur.novos)ins.push(plural(cur.novos,'cliente novo cadastrado','clientes novos cadastrados')+(cur.recor?' e '+plural(cur.recor,'cliente voltou','clientes voltaram')+' a comprar':'')+'.');
   // tabela comparativa
-  const linhas=[['Vendido',cur.vend,prev.vend,0,1],['Recebido',cur.recb,prev.recb,0,1],['Contas pagas',cur.desp,prev.desp,1,1],['Lucro (recebido menos contas)',cur.lucro,prev.lucro,0,1],['Quantidade de vendas',cur.n,prev.n,0,0],['Ticket médio',cur.ticket,prev.ticket,0,1],['Peças vendidas',cur.itens,prev.itens,0,0],['Clientes que compraram',cur.clientes,prev.clientes,0,0],['Clientes novos cadastrados',cur.novos,prev.novos,0,0],['Clientes que voltaram a comprar',cur.recor,prev.recor,0,0],['Orçamentos em aberto criados',cur.orc,prev.orc,0,0],['Parcelas que venceram',cur.vencN,prev.vencN,0,0],['Parcelas pagas das que venceram',cur.adimp,prev.adimp,0,0,1],['Ficou em aberto das que venceram',cur.vencAberto,prev.vencAberto,1,1]];
+  const P=pFull;const linhas=[['Vendido',cur.vend,P.vend,0,1],['Recebido',cur.recb,P.recb,0,1],['Contas pagas',cur.desp,P.desp,1,1],['Lucro (recebido menos contas)',cur.lucro,P.lucro,0,1],['Quantidade de vendas',cur.n,P.n,0,0],['Ticket médio',cur.ticket,P.ticket,0,1],['Peças vendidas',cur.itens,P.itens,0,0],['Clientes que compraram',cur.clientes,P.clientes,0,0],['Clientes novos cadastrados',cur.novos,P.novos,0,0],['Clientes que voltaram a comprar',cur.recor,P.recor,0,0],['Orçamentos em aberto criados',cur.orc,P.orc,0,0],['Parcelas que venceram',cur.vencN,P.vencN,0,0],['Parcelas pagas das que venceram',cur.adimp,P.adimp,0,0,1],['Ficou em aberto das que venceram',cur.vencAberto,P.vencAberto,1,1]];
   if(modOn('exames')&&exC)linhas.push(['Exames agendados',exN(exC),exN(exP),0,0],['Clientes que vieram ao exame',exV(exC),exV(exP),0,0],['Faltas no exame',exF(exC),exF(exP),1,0]);
   if(modOn('wa')&&REP.wa)linhas.push(['Mensagens automáticas enviadas',waC,waP,0,0]);
-  const tabela='<div class="bi-tbw rep-tb" style="max-height:none"><table><thead><tr><th>Indicador</th><th>'+repMesC(r.pm)+'</th><th>'+repMesC(m)+'</th><th>Var.</th></tr></thead><tbody>'+linhas.map(l=>'<tr><td>'+l[0]+'</td>'+repVar(l[1],l[2],l[3],l[4],l[5])+'</tr>').join('')+'</tbody></table></div>';
+  const tabela='<div class="bi-tbw rep-tb" style="max-height:none"><table><thead><tr><th>Indicador</th><th>'+repMesC(r.pm)+'</th><th>'+repMesC(m)+(r.atual?' (até hoje)':'')+'</th><th>Var.</th></tr></thead><tbody>'+linhas.map(l=>'<tr><td>'+l[0]+'</td>'+repVar(l[1],l[2],l[3],l[4],l[5],r.atual)+'</tr>').join('')+'</tbody></table></div>'+(r.atual?'<p class="sub" style="margin:8px 0 0">Enquanto o mês não termina, a variação não é calculada: o mês anterior aparece completo.</p>':'');
   const kpi=(cls,lab,val,sub,extra)=>'<div class="bi-k '+cls+'"><small>'+lab+'</small><b>'+val+'</b>'+(sub||'')+(extra||'')+'</div>';
   const cu=(n,f)=>'<span data-cu="'+n+'" data-f="'+f+'">'+(f==='brl'?brl(n):f==='pct'?n+'%':String(n))+'</span>';
   const kpis=
