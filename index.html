@@ -2410,7 +2410,7 @@ function aguardList(){
     const href=c.whatsapp?esc(waLink(c.whatsapp,fillTpl(tpl('orcamento'),ctx(v,null,c)))):'';
     const ent=v.parcelas.find(p=>p.tipo==='entrada');const par=v.parcelas.filter(p=>p.tipo==='parcela');
     const plano=(ent?'entrada '+brl(ent.valor):'sem entrada')+(par.length?' + '+par.length+'x de '+brl(par[0].valor):'');
-    return '<article class="row"><div class="row-main"><button class="link" data-act="openvenda" data-v="'+v.id+'">'+esc(c.nome)+demoTag(v)+'</button><div class="meta">'+esc(itensTxt(v))+' · '+fmtDate(v.data)+' · '+plano+'</div>'+pgDataChip(v)+'</div><div class="row-side"><div class="amt">'+brl(v.total)+'</div><div class="acts">'+orcFuBtn(v,c)+(href?'<a class="btn sm" target="_blank" rel="noopener" href="'+href+'">Orçamento</a>':'')+'<button class="btn sm" data-act="editvenda" data-v="'+v.id+'">Editar</button><button class="btn sm primary" data-act="pagarorc" data-v="'+v.id+'">Marcar como pago</button></div></div></article>';
+    return '<article class="row"><div class="row-main"><button class="link" data-act="openvenda" data-v="'+v.id+'">'+esc(c.nome)+demoTag(v)+'</button><div class="meta">'+esc(itensTxt(v))+' · '+fmtDate(v.data)+' · '+plano+'</div>'+pgDataChip(v)+'</div><div class="row-side"><div class="amt">'+brl(v.total)+'</div><div class="acts">'+orcFuBtn(v,c)+(href?'<a class="btn sm" target="_blank" rel="noopener" href="'+href+'">Orçamento</a>':'')+'<button class="btn sm" data-act="editvenda" data-v="'+v.id+'">Editar</button><button class="btn sm danger'+(ui.confirm==='orcdel'+v.id?' armed':'')+'" data-act="orcdel" data-v="'+v.id+'">'+(ui.confirm==='orcdel'+v.id?'Toque de novo para excluir':'Excluir')+'</button><button class="btn sm primary" data-act="pagarorc" data-v="'+v.id+'">Marcar como pago</button></div></div></article>';
   }).join('')+'</div>';
 }
 function viewAguard(){
@@ -3594,6 +3594,7 @@ const A={
   vfilter(d){ui.vFilter=d.f;render()},vper(d){ui.vPer=d.f;render()},cfilter(d){ui.cFilter=d.f;render()},cxper(d){ui.cx=d.f;render()},ltipo(d){ui.lTipo=d.f;render()},
   exportvendas(){exportVendas()},exportcaixa(){exportCaixa()},
   novocliente(){ui.cdraft={antigo:false,nome:'',cpf:'',whatsapp:'',endereco:'',nascimento:'',obs:'',crianca:false,filho:'',filhoNasc:'',receitas:[blankReceita()]};ui.cacc={};ui.sheet={kind:'cliente',id:''};renderSheet()},
+  orcdel(d){const v=S.vendas[d.v];if(!v||!v.aguardando)return;const k='orcdel'+d.v;if(ui.confirm!==k){ui.confirm=k;render();return}premLog('Orçamento excluído',((S.clientes[v.clienteId]||{}).nome||'')+' · '+brl(v.total));delete S.vendas[d.v];persist('vendas',d.v);ui.confirm='';refresh();toast('Orçamento excluído')},
   editcliente(d){const c=S.clientes[d.c];if(!c)return;ui.cdraft={antigo:!!c.antigo,nome:c.nome,cpf:c.cpf,whatsapp:c.whatsapp,endereco:c.endereco,nascimento:c.nascimento||'',vendedorId:c.vendedorId||'',obs:c.obs||'',crianca:!!c.crianca,filho:c.filho||'',filhoNasc:c.filhoNasc||'',receitas:JSON.parse(JSON.stringify(c.receitas||[]))};ui.confirm='';ui.cacc={};ui.sheet={kind:'cliente',id:c.id};renderSheet()},
   addreceita(){const D=ui.cdraft;D.receitas=D.receitas||[];D.receitas.unshift(blankReceita());ui.cacc=Object.assign({},ui.cacc,{rec:true});renderSheet()},
   rmreceita(d){ui.cdraft.receitas.splice(+d.i,1);renderSheet()},
