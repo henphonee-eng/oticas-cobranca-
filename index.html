@@ -2537,7 +2537,7 @@ function viewCaixa(){
   '<p class="sub" style="margin-bottom:12px">'+(r[0]===r[1]?fmtDate(r[0]):fmtDate(r[0])+' a '+fmtDate(r[1]))+'</p>'+
   '<div class="tiles"><div class="tile hero"><small>Entrou no período</small><b>'+brl(total)+'</b><span>'+plural(rec.length,'recebimento','recebimentos')+'</span></div>'+
   '<div class="tile"><small>Em entradas</small><b>'+brl(ent)+'</b></div><div class="tile"><small>Em parcelas</small><b>'+brl(par)+'</b></div>'+
-  '<div class="tile t-acc"><small>Vendido no período</small><b>'+brl(sumT(vend))+'</b><span>'+plural(vend.length,'venda','vendas')+'</span></div></div>'+
+  '<div class="tile t-acc"><small>Novas vendas no período</small><b>'+brl(sumT(vend))+'</b><span>'+plural(vend.length,'venda','vendas')+'</span></div></div>'+
   '<div class="cols"><div class="panel"><div class="sh"><h2>Por forma de pagamento</h2></div><div class="card" style="gap:12px">'+
   (forms.length?forms.map(f=>'<div class="brk"><span>'+esc(f)+'</span><div class="bar acc" aria-hidden="true"><i style="width:'+Math.round(byF[f]/total*100)+'%"></i></div><b>'+brl(byF[f])+'</b></div>').join(''):none('Nenhum recebimento no período.'))+'</div></div>'+
   '<div class="panel"><div class="sh"><h2>Recebimentos</h2></div><div class="stack">'+(rec.length?rec.map(x=>recRow(x,true)).join(''):none('Nenhum recebimento no período.'))+'</div></div></div>';
@@ -3059,13 +3059,15 @@ function relDados(m){
   const venc=ps.filter(x=>!x.p.pago&&x.p.venc<=fim&&x.p.venc<t).sort((a,b)=>a.p.venc.localeCompare(b.p.venc));
   const byF={};rec.forEach(x=>{const f=pForma(x.p,x.v);byF[f]=(byF[f]||0)+recv(x.p)});
   const enc=rec.reduce((s,x)=>s+(x.p.recebido?x.p.recebido-x.p.valor:0),0);
-  return {m:m,rec:rec,vend:vend,aRec:aRec,venc:venc,byF:byF,enc:enc,recebido:sumV(rec),vendido:sumT(vend)};
+  const recEnt=rec.filter(x=>x.p.tipo==='entrada'),recParc=rec.filter(x=>x.p.tipo!=='entrada');
+  return {m:m,rec:rec,vend:vend,aRec:aRec,venc:venc,byF:byF,enc:enc,recebido:sumV(rec),vendido:sumT(vend),
+    recEnt:recEnt,recParc:recParc,entV:sumV(recEnt),parcV:sumV(recParc)};
 }
 function sheetRelatorio(){
   const m=ui.rmes||todayStr().slice(0,7);const d=relDados(m);
   const opts=[];for(let i=0;i<18;i++){const k=addMonths(todayStr().slice(0,7)+'-01',-i).slice(0,7);opts.push('<option value="'+k+'"'+(k===m?' selected':'')+'>'+fmtMes(k)+'</option>')}
   const body='<div class="sec"><div class="field"><span>Mês do relatório</span><select data-rel="mes">'+opts.join('')+'</select></div>'+
-    '<div class="tiles"><div class="tile"><small>Vendido</small><b>'+brl(d.vendido)+'</b><span>'+plural(d.vend.length,'venda','vendas')+'</span></div><div class="tile t-ok"><small>Recebido</small><b>'+brl(d.recebido)+'</b><span>'+plural(d.rec.length,'recebimento','recebimentos')+'</span></div>'+
+    '<div class="tiles"><div class="tile"><small>Novas vendas no mês</small><b>'+plural(d.vend.length,'venda','vendas')+'</b><span>'+brl(d.vendido)+' vendidos</span></div><div class="tile t-ok"><small>Recebido</small><b>'+brl(d.recebido)+'</b><span>'+brl(d.entV)+' em entradas · '+brl(d.parcV)+' em parcelas</span></div>'+
     '<div class="tile t-acc"><small>A receber no mês</small><b>'+brl(sumV(d.aRec))+'</b><span>'+plural(d.aRec.length,'parcela','parcelas')+'</span></div><div class="tile t-bad"><small>Vencido em aberto</small><b>'+brl(sumV(d.venc))+'</b><span>'+plural(d.venc.length,'parcela','parcelas')+'</span></div></div>'+
     (d.enc?'<p class="sub" style="margin:0">Multas e juros recebidos no mês: '+brl(d.enc)+'</p>':'')+'</div>'+
     '<div class="sec"><p class="sub" style="margin:0">O PDF traz o resumo, os recebimentos por forma de pagamento, as vendas e as parcelas vencidas. A planilha abre no Excel e no Google Planilhas.</p></div>';
@@ -3084,7 +3086,9 @@ function relPdf(m){
     if(!rows.length){T('Nenhum registro.',M+2,y);y+=7;return}
     rows.forEach(r=>{need(7);cols.forEach((c,i)=>{const s=doc.splitTextToSize(String(r[i]),c.w||60)[0]||'';T(s,c.x,y,{align:c.a||'left'})});y+=5.4;doc.setDrawColor(236,240,241);doc.line(M,y-3.7,R,y-3.7)});y+=4};
   section('Resumo do mês');
-  line('Vendido ('+plural(d.vend.length,'venda','vendas')+')',brl(d.vendido));line('Recebido ('+plural(d.rec.length,'recebimento','recebimentos')+')',brl(d.recebido),true);
+  line('Novas vendas no mês ('+plural(d.vend.length,'venda','vendas')+')',brl(d.vendido));
+  line('Recebido ('+plural(d.rec.length,'recebimento','recebimentos')+')',brl(d.recebido),true);
+  line('   em entradas de vendas',brl(d.entV));line('   em parcelas de vendas',brl(d.parcV));
   if(d.enc)line('   incluindo multas e juros por atraso',brl(d.enc));
   line('A receber com vencimento no mês',brl(sumV(d.aRec)));line('Parcelas vencidas ainda em aberto',brl(sumV(d.venc)));y+=3;
   section('Recebido por forma de pagamento');
@@ -3100,7 +3104,7 @@ function relPdf(m){
   return doc.output('blob');
 }
 function relCsv(m){
-  const d=relDados(m);const rows=[['Relatório mensal',cfg().nome,fmtMes(m)],[],['RESUMO'],['Vendido',centsToStr(d.vendido)],['Recebido',centsToStr(d.recebido)],['Multas e juros recebidos',centsToStr(d.enc)],['A receber com vencimento no mês',centsToStr(sumV(d.aRec))],['Parcelas vencidas em aberto',centsToStr(sumV(d.venc))],[],['POR FORMA DE PAGAMENTO']];
+  const d=relDados(m);const rows=[['Relatório mensal',cfg().nome,fmtMes(m)],[],['RESUMO'],['Novas vendas no mês (quantidade)',d.vend.length],['Novas vendas no mês (valor)',centsToStr(d.vendido)],['Recebido',centsToStr(d.recebido)],['Recebido em entradas de vendas',centsToStr(d.entV)],['Recebido em parcelas de vendas',centsToStr(d.parcV)],['Multas e juros recebidos',centsToStr(d.enc)],['A receber com vencimento no mês',centsToStr(sumV(d.aRec))],['Parcelas vencidas em aberto',centsToStr(sumV(d.venc))],[],['POR FORMA DE PAGAMENTO']];
   Object.keys(d.byF).forEach(f=>rows.push([f,centsToStr(d.byF[f])]));
   rows.push([],['RECEBIMENTOS'],['Data','Cliente','Descrição','Forma','Valor']);d.rec.forEach(x=>rows.push([fmtDate(x.p.pagoEm),x.c.nome,pLabel(x.v,x.p),pForma(x.p,x.v),centsToStr(recv(x.p))]));
   rows.push([],['VENDAS DO MÊS'],['Data','Cliente','Itens','Total']);d.vend.forEach(v=>rows.push([fmtDate(v.data),(S.clientes[v.clienteId]||{nome:''}).nome,itensTxt(v),centsToStr(v.total)]));
@@ -3746,6 +3750,8 @@ function viewFin(){
   const aPagar=doMes.filter(x=>!x.pago).reduce((s,x)=>s+x.valor,0);
   const atraso=it.filter(x=>!x.pago&&x.venc<t);
   const lucro=rec-pago,prev=rec+aRec-pago-aPagar;
+  const recMes=ps.filter(x=>x.p.pago&&x.p.pagoEm&&x.p.pagoEm.slice(0,7)===m);
+  const vMes=vendasOk().filter(v=>v.data.slice(0,7)===m),entMes=sumV(recMes.filter(x=>x.p.tipo==='entrada')),parcMes=sumV(recMes.filter(x=>x.p.tipo!=='entrada'));
   const D=ui.fd||(ui.fd=finBlank());
   const form=ui.fform?'<div class="card" style="gap:12px;margin-bottom:14px"><div class="field"><span>Descrição</span><input type="text" data-pf="desc" value="'+esc(D.desc)+'" placeholder="Ex.: Laboratório, aluguel da loja" autocomplete="off"></div>'+
    '<div class="grid2"><div class="field"><span>Valor (R$)</span><input type="text" inputmode="decimal" data-pf="valor" value="'+esc(D.valor)+'" placeholder="0,00"></div><div class="field"><span>Vencimento</span><input type="date" data-pf="venc" value="'+esc(D.venc)+'"></div></div>'+
@@ -3756,6 +3762,7 @@ function viewFin(){
   '<div style="margin-bottom:14px">'+mesNav(m,'fin')+'</div>'+form+
   '<div class="tiles" style="margin-bottom:14px">'+tile('Recebido no mês',brl(rec))+tile('Contas pagas',brl(pago))+tile('Lucro do mês',brl(lucro),lucro<0?'t-bad':'')+tile('Ainda a pagar',brl(aPagar))+tile('Previsão do mês',brl(prev),prev<0?'t-bad':'')+'</div>'+
   (atraso.length?'<div class="alert bad" style="cursor:default;margin-bottom:12px"><b>'+plural(atraso.length,'conta em atraso','contas em atraso')+'</b><span>'+brl(atraso.reduce((s,x)=>s+x.valor,0))+' para pagar</span></div>':'')+
+  '<div class="card" style="gap:6px;margin-bottom:12px"><div class="sum-row"><span>Novas vendas no mês</span><b>'+plural(vMes.length,'venda','vendas')+' · '+brl(sumT(vMes))+'</b></div><div class="sum-row"><span>Entradas recebidas no mês</span><b>'+brl(entMes)+'</b></div><div class="sum-row"><span>Parcelas recebidas no mês</span><b>'+brl(parcMes)+'</b></div></div>'+
   '<p class="sub" style="margin-bottom:10px">Lucro do mês = o que você recebeu dos clientes menos as contas que você pagou no mês. A previsão inclui também o que ainda vai entrar e sair.</p>'+
   finResumo(doMes)+(doMes.length?'<div class="sh"><h2>Contas do mês</h2></div><div class="stack">'+doMes.map(finRow).join('')+'</div>':'<div class="empty">'+GLASSES+'<h3>Nenhuma conta neste mês</h3><p>Toque em Nova conta para lançar laboratório, aluguel, salários e outros custos.</p></div>');
 }
