@@ -3937,7 +3937,7 @@ function pesqCorpo(){
   const lista=vendasOk().filter(v=>!v.pesqEm&&diffDays(t,v.data)>=dias&&diffDays(t,v.data)<=90).sort((a,b)=>b.data.localeCompare(a.data));
   const feitos=vendasOk().filter(v=>v.pesqEm&&diffDays(t,v.pesqEm)<=30).length;
   const txt=P.pesqTpl||PESQ_TPL;
-  return '<div class="card" style="gap:12px;margin-bottom:14px"><div class="field"><span>Link de avaliação do Google da sua ótica</span><input type="text" data-pp="glink" value="'+esc(P.gLink||'')+'" placeholder="https://g.page/r/..." autocapitalize="none"></div>'+
+  return '<div class="card" style="gap:12px;margin-bottom:14px"><label class="aguard-box" style="margin:0"><input type="checkbox" data-pesqauto="1"'+(waModo('avaliacao')!=='off'?' checked':'')+'> <span><b>Avaliação automática</b><span class="sub" style="display:block;margin:2px 0 0">Pede a avaliação no Google 7 dias depois de cada compra, pelo WhatsApp automático</span></span></label><div class="field"><span>Link de avaliação do Google da sua ótica</span><input type="text" data-pp="glink" value="'+esc(P.gLink||'')+'" placeholder="https://g.page/r/..." autocapitalize="none"></div>'+
   '<div class="field"><span>Mensagem (use {cliente}, {otica} e {link})</span><textarea data-pp="pesqtpl" rows="4">'+esc(txt)+'</textarea></div>'+
   '<div class="field" style="max-width:260px"><span>Chamar quem comprou há pelo menos</span><select data-pp="pdias">'+[3,7,15,30].map(d=>'<option value="'+d+'"'+(+dias===d?' selected':'')+'>'+d+' dias</option>').join('')+'</select></div>'+
   (P.gLink?'':'<p class="sub" style="margin:0">Dica: no Google Maps, abra a sua ótica, toque em Compartilhar e cole aqui o link para pedir avaliação.</p>')+'</div>'+
@@ -4365,6 +4365,7 @@ Object.assign(A,{
 document.addEventListener('change',e=>{
   const t=e.target;if(!(t instanceof HTMLElement))return;
   if(t.dataset.wamodo){waDoc().modo[t.dataset.wamodo]=t.value;persist('config','wa');toast('Salvo');return}
+  if(t.dataset.pesqauto!==undefined){waDoc().modo.avaliacao=t.checked?'auto':'off';persist('config','wa');toast(t.checked?'Avaliação automática ligada':'Avaliação automática desligada');render();return}
   if(t.dataset.wacfg){const D=waDoc(),k=t.dataset.wacfg;
     if(k==='on'||k==='pausa')D[k]=t.checked;
     else if(k==='limite')D[k]=Math.max(1,Math.min(150,+t.value||30));
