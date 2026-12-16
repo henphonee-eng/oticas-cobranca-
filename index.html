@@ -4310,13 +4310,33 @@ function premFuAuto(k,html){
   if(k==='boasvindas')return txt+(html.indexOf('class="row"')>=0?'<p class="sub" style="margin:0 0 6px">Ainda sem mensagem automática (cadastrados antes de ligar):</p>'+html:'');
   return txt+'<details><summary class="sub" style="cursor:pointer">Ver a lista e enviar pela fila</summary><div style="margin-top:8px">'+html+'</div></details>';
 }
+const DSP={nums:'',tipo:'texto',texto:''};
+const DSPL={rows:null,loading:false};
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='dsp-nums')DSP.nums=t.value;else if(t.id==='dsp-texto')DSP.texto=t.value});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='dsp-tipo')DSP.tipo=t.value});
+function disparoLista(){
+  if(DSPL.loading)return '<p class="sub" style="margin:0">Carregando...</p>';
+  if(!DSPL.rows)return '<p class="sub" style="margin:0">Clique em Atualizar para ver quem já recebeu.</p>';
+  if(!DSPL.rows.length)return '<p class="sub" style="margin:0">Nenhum disparo enviado ainda.</p>';
+  const cont={};DSPL.rows.forEach(r=>cont[r.status]=(cont[r.status]||0)+1);
+  const resumo='<p class="sub" style="margin:0">Enviadas: '+(cont.enviada||0)+' · Na fila: '+((cont.aguardando||0)+(cont.enviando||0))+' · Falharam: '+(cont.falhou||0)+' · Canceladas: '+(cont.cancelada||0)+'</p>';
+  const grupos={};DSPL.rows.forEach(r=>{const c=String(r.ref||'').split(':')[1]||'?';(grupos[c]=grupos[c]||[]).push(r)});
+  return resumo+Object.values(grupos).map(g=>{const r0=g[0];const quando=new Date(g[g.length-1].criado_em).toLocaleString('pt-BR',{timeZone:'America/Recife'});
+    return '<div class="card" style="gap:6px;margin-top:10px"><b>'+esc(quando)+'</b><span class="sub" style="margin:0">'+esc(String(r0.texto||'').slice(0,120))+'</span><div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Número</th><th>Situação</th><th>Enviado em</th></tr></thead><tbody>'+
+    g.map(r=>'<tr><td>'+esc(r.telefone)+'</td><td>'+esc((WA_ST[r.status]||[])[1]||r.status)+(r.erro?' ('+esc(r.erro)+')':'')+'</td><td>'+(r.enviado_em?esc(new Date(r.enviado_em).toLocaleString('pt-BR',{timeZone:'America/Recife'})):'-')+'</td></tr>').join('')+'</tbody></table></div></div>';
+  }).join('');
+}
 function disparoHtml(){
   if(ROLE!=='dono')return '';
-  return '<div class="panel" style="margin-top:16px"><div class="sh" style="margin-top:0"><h2>Disparo para clientes</h2></div><p class="sub" style="margin:0 0 10px">Cole os números com DDD, um por linha. Eles entram na fila e saem no horário e no limite diário do WhatsApp automático. Quem respondeu SAIR não recebe.</p><div class="card" style="gap:10px"><div class="field"><span>Números</span><textarea id="dsp-nums" rows="5" placeholder="(81) 99999-9999"></textarea></div><div class="field"><span>Tipo</span><select id="dsp-tipo"><option value="texto">Texto</option><option value="imagem">Imagem (o texto vira legenda)</option><option value="audio">Áudio</option></select></div><div class="field"><span>Texto</span><textarea id="dsp-texto" rows="4" placeholder="Mensagem"></textarea></div><div class="field"><span>Imagem ou áudio (só para os tipos imagem e áudio)</span><input id="dsp-arq" type="file" accept="image/*,audio/*"></div><div class="foot-row"><button class="btn primary" data-act="wadisparo">Enfileirar disparo</button></div></div></div>';
+  const opt=(v,l)=>'<option value="'+v+'"'+(DSP.tipo===v?' selected':'')+'>'+l+'</option>';
+  return '<div class="panel" style="margin-top:16px"><div class="sh" style="margin-top:0"><h2>Disparo para clientes</h2></div><p class="sub" style="margin:0 0 10px">Cole os números com DDD, um por linha. Eles entram na fila e saem no horário e no limite diário do WhatsApp automático. Quem respondeu SAIR não recebe.</p><div class="card" style="gap:10px"><div class="field"><span>Números</span><textarea id="dsp-nums" rows="5" placeholder="(81) 99999-9999">'+esc(DSP.nums)+'</textarea></div><div class="field"><span>Tipo</span><select id="dsp-tipo">'+opt('texto','Texto')+opt('imagem','Imagem (o texto vira legenda)')+opt('audio','Áudio')+'</select></div><div class="field"><span>Texto</span><textarea id="dsp-texto" rows="4" placeholder="Mensagem">'+esc(DSP.texto)+'</textarea></div><div class="field"><span>Imagem ou áudio (só para os tipos imagem e áudio)</span><input id="dsp-arq" type="file" accept="image/*,audio/*"></div><div class="foot-row"><button class="btn primary" data-act="wadisparo">Enfileirar disparo</button></div></div>'+
+  '<div class="sh" style="margin-top:18px"><h2>Quem já recebeu os disparos</h2><button class="btn sm" data-act="dsplist">Atualizar</button></div>'+disparoLista()+'</div>';
 }
-Object.assign(A,{async wadisparo(){
-  const nums=(document.getElementById('dsp-nums').value||'').split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
-  const tipo=document.getElementById('dsp-tipo').value,texto=document.getElementById('dsp-texto').value.trim(),arq=document.getElementById('dsp-arq').files[0];
+Object.assign(A,{
+async dsplist(){DSPL.loading=true;render();const r=await sb.from('wa_fila').select('telefone,status,enviado_em,erro,criado_em,texto,ref').eq('otica_id',OTICA.id).eq('tipo','campanha').order('criado_em',{ascending:false}).limit(1000);DSPL.loading=false;if(r.error)return toast(r.error.message);DSPL.rows=r.data||[];render()},
+async wadisparo(){
+  const nums=(DSP.nums||'').split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+  const tipo=DSP.tipo,texto=(DSP.texto||'').trim(),arq=document.getElementById('dsp-arq').files[0];
   if(!nums.length)return toast('Cole pelo menos um número');
   if(tipo==='texto'&&!texto)return toast('Escreva a mensagem');
   if(tipo!=='texto'&&!arq)return toast('Escolha o arquivo de '+(tipo==='audio'?'áudio':'imagem'));
@@ -4328,8 +4348,8 @@ Object.assign(A,{async wadisparo(){
   const r=await sb.rpc('wa_disparo',{p_otica:OTICA.id,p_nome:'Disparo',p_tipo:tipo,p_texto:texto,p_midia:midia,p_numeros:nums});
   if(r.error)return toast(r.error.message);
   const d=r.data;toast(d.ok+' na fila · '+d.invalidos+' número(s) inválido(s) · '+d.optout+' pediram para sair');
-  document.getElementById('dsp-nums').value='';document.getElementById('dsp-texto').value='';document.getElementById('dsp-arq').value='';
-  WA.fila=null;render();
+  DSP.nums='';DSP.texto='';document.getElementById('dsp-arq').value='';
+  WA.fila=null;DSPL.rows=null;render();
 }});
 function viewWa(){
   waGarante();const f=premFuWa();
