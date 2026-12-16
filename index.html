@@ -4755,7 +4755,7 @@ function midiaUrl(p){const c=MIDURL[p];if(c&&c.exp>Date.now())return c;midPend.a
 const MIDBASE=/^(🎤 Áudio|📷 Foto|🎬 Vídeo|🙂 Figurinha)(:\s*)?/;
 function midiaTexto(m){const t=String(m.texto||'');if(!m.midia)return t;const r=t.replace(MIDBASE,'').trim();return r?(/^🎤/.test(t)?'📝 '+r:r):''}
 function midiaHtml(m){
-  if(!m.midia)return '';const c=midiaUrl(m.midia);const tp=m.tipo||'';
+  if(!m.midia)return '';const c=/^https?:\/\//.test(m.midia)?{u:m.midia}:midiaUrl(m.midia);const tp=m.tipo||'';
   if(!c)return '<div class="mid-load">'+(tp==='audio'?'🎤':tp==='video'?'🎬':'📷')+' Carregando…</div>';
   if(!c.u)return '<div class="mid-load">Não foi possível abrir o arquivo agora.</div>';
   if(tp==='audio')return '<audio class="mid-au" controls preload="none" src="'+esc(c.u)+'"></audio>';
