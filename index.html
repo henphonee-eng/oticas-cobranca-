@@ -4310,9 +4310,29 @@ function premFuAuto(k,html){
   if(k==='boasvindas')return txt+(html.indexOf('class="row"')>=0?'<p class="sub" style="margin:0 0 6px">Ainda sem mensagem automática (cadastrados antes de ligar):</p>'+html:'');
   return txt+'<details><summary class="sub" style="cursor:pointer">Ver a lista e enviar pela fila</summary><div style="margin-top:8px">'+html+'</div></details>';
 }
+function disparoHtml(){
+  if(ROLE!=='dono')return '';
+  return '<div class="panel" style="margin-top:16px"><div class="sh" style="margin-top:0"><h2>Disparo para clientes</h2></div><p class="sub" style="margin:0 0 10px">Cole os números com DDD, um por linha. Eles entram na fila e saem no horário e no limite diário do WhatsApp automático. Quem respondeu SAIR não recebe.</p><div class="card" style="gap:10px"><div class="field"><span>Números</span><textarea id="dsp-nums" rows="5" placeholder="(81) 99999-9999"></textarea></div><div class="field"><span>Tipo</span><select id="dsp-tipo"><option value="texto">Texto</option><option value="imagem">Imagem (o texto vira legenda)</option><option value="audio">Áudio</option></select></div><div class="field"><span>Texto</span><textarea id="dsp-texto" rows="4" placeholder="Mensagem"></textarea></div><div class="field"><span>Imagem ou áudio (só para os tipos imagem e áudio)</span><input id="dsp-arq" type="file" accept="image/*,audio/*"></div><div class="foot-row"><button class="btn primary" data-act="wadisparo">Enfileirar disparo</button></div></div></div>';
+}
+Object.assign(A,{async wadisparo(){
+  const nums=(document.getElementById('dsp-nums').value||'').split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+  const tipo=document.getElementById('dsp-tipo').value,texto=document.getElementById('dsp-texto').value.trim(),arq=document.getElementById('dsp-arq').files[0];
+  if(!nums.length)return toast('Cole pelo menos um número');
+  if(tipo==='texto'&&!texto)return toast('Escreva a mensagem');
+  if(tipo!=='texto'&&!arq)return toast('Escolha o arquivo de '+(tipo==='audio'?'áudio':'imagem'));
+  if(arq&&!(tipo==='imagem'?arq.type.startsWith('image/'):arq.type.startsWith('audio/')))return toast('Esse arquivo não é de '+(tipo==='audio'?'áudio':'imagem'));
+  if(!confirm('Enviar para '+nums.length+' número(s)? Os envios saem aos poucos, no horário e no limite diário da ótica.'))return;
+  let midia=null;
+  if(arq){const path=OTICA.id+'/disparo/'+Date.now()+'-'+arq.name.replace(/[^\w.-]/g,'_');const up=await sb.storage.from('ads-midia').upload(path,arq,{contentType:arq.type,upsert:false});if(up.error)return toast('Não consegui enviar o arquivo: '+up.error.message);midia=sb.storage.from('ads-midia').getPublicUrl(path).data.publicUrl}
+  const r=await sb.rpc('wa_disparo',{p_otica:OTICA.id,p_nome:'Disparo',p_tipo:tipo,p_texto:texto,p_midia:midia,p_numeros:nums});
+  if(r.error)return toast(r.error.message);
+  const d=r.data;toast(d.ok+' na fila · '+d.invalidos+' número(s) inválido(s) · '+d.optout+' pediram para sair');
+  document.getElementById('dsp-nums').value='';document.getElementById('dsp-texto').value='';document.getElementById('dsp-arq').value='';
+  WA.fila=null;render();
+}});
 function viewWa(){
   waGarante();const f=premFuWa();
-  return pageHead('WhatsApp Automático','Mensagens que saem sozinhas pelo WhatsApp da ótica, de um programa no computador da loja')+premWaAjustes()+'<div class="panel" style="margin-top:16px"><div class="sh" style="margin-top:0"><h2>Fila de mensagens</h2><span class="sub num">'+(f?f.n:0)+'</span></div>'+(f?f.html:'')+'</div>';
+  return pageHead('WhatsApp Automático','Mensagens que saem sozinhas pelo WhatsApp da ótica, de um programa no computador da loja')+premWaAjustes()+disparoHtml()+'<div class="panel" style="margin-top:16px"><div class="sh" style="margin-top:0"><h2>Fila de mensagens</h2><span class="sub num">'+(f?f.n:0)+'</span></div>'+(f?f.html:'')+'</div>';
 }
 // WhatsApp na nuvem: o conector roda no servidor 24h; o QR Code aparece aqui para ler com o celular da ótica.
 function waNuvemHtml(st){

@@ -270,7 +270,10 @@ async function main() {
       const id = baileys.generateMessageIDV2 ? baileys.generateMessageIDV2(sock.user && sock.user.id) : (baileys.generateMessageID ? baileys.generateMessageID() : undefined);
       marcarSaindo(id);
       const video = !!midia && /\.mp4(\?|#|$)/i.test(midia);
-      const conteudoMsg = !midia ? { text: texto } : video ? { video: { url: midia }, mimetype: 'video/mp4', caption: texto || undefined } : { image: { url: midia }, caption: texto || undefined };
+      const audio = !!midia && /\.(ogg|opus|mp3|m4a|aac|wav)(\?|#|$)/i.test(midia);
+      if (audio && texto && String(texto).trim()) await sock.sendMessage(jid, { text: texto });
+      const mimeAudio = /\.(ogg|opus)/i.test(midia || '') ? 'audio/ogg; codecs=opus' : /\.mp3/i.test(midia || '') ? 'audio/mpeg' : /\.wav/i.test(midia || '') ? 'audio/wav' : 'audio/mp4';
+      const conteudoMsg = !midia ? { text: texto } : audio ? { audio: { url: midia }, mimetype: mimeAudio, ptt: /\.(ogg|opus)(\?|#|$)/i.test(midia) } : video ? { video: { url: midia }, mimetype: 'video/mp4', caption: texto || undefined } : { image: { url: midia }, caption: texto || undefined };
       const r = await sock.sendMessage(jid, conteudoMsg, id ? { messageId: id } : undefined);
       guardar(r);
       const wid = (r && r.key && r.key.id) || id;
