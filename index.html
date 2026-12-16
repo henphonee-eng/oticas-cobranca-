@@ -2459,7 +2459,7 @@ function clientesList(){
     (ehCrianca(c)?'<div class="meta">Óculos para a criança: <b>'+esc(c.filho)+'</b></div>':'')+
     '<div class="meta">'+esc(c.whatsapp||'Sem WhatsApp')+(c.cpf?' · CPF '+esc(c.cpf):'')+'</div>'+(ui.cFilter==='hoje'&&c.criadoEm?'<div class="meta">Cadastrado hoje às '+new Date(c.criadoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</div>':'')+(c.endereco?'<div class="meta">'+esc(c.endereco)+'</div>':'')+
     '<div class="meta num">'+plural(r.vs.length,'compra','compras')+(r.comprado?' · '+brl(r.comprado):'')+(r.aberto?' · em aberto '+brl(r.aberto):'')+'</div>'+(r.ultima?'<div class="meta">Última compra em '+fmtDate(r.ultima)+'</div>':'')+
-    '<div class="acts" style="justify-content:flex-start">'+wa+(c.whatsapp&&typeof modOn==='function'&&modOn('wachat')?'<button class="btn sm" data-act="wcconversar" data-c="'+c.id+'">Conversar</button>':'')+'<button class="btn sm primary" data-act="novavenda" data-c="'+c.id+'">Nova venda</button><button class="btn sm" data-act="editcliente" data-c="'+c.id+'">Editar</button></div></div>';
+    '<div class="acts" style="justify-content:flex-start">'+wa+(c.whatsapp&&typeof modOn==='function'&&modOn('wachat')?'<button class="btn sm" data-act="wcconversar" data-c="'+c.id+'">Conversar</button>':'')+'<button class="btn sm primary" data-act="novavenda" data-c="'+c.id+'">Nova venda</button>'+(typeof modOn==='function'&&modOn('exames')?'<button class="btn sm" data-act="exagendarcli" data-c="'+c.id+'">Agendar exame</button>':'')+'<button class="btn sm" data-act="editcliente" data-c="'+c.id+'">Editar</button></div></div>';
   }).join('')+'</div>';
 }
 
