@@ -3044,7 +3044,7 @@ function sheetRecibo(s){
 function sheetClienteOk(id){
   const c=S.clientes[id];if(!c)return null;
   const body='<div class="empty" style="border:0;background:none">'+GLASSES+'<h3>'+esc(c.nome)+' foi cadastrado</h3><p>'+(c.whatsapp?'Se quiser, abra o WhatsApp com a mensagem de boas-vindas pronta.':'Sem WhatsApp cadastrado, não dá para enviar mensagens. Complete a ficha quando tiver.')+'</p>'+(cliFalta(c).length?'<p class="hint" style="max-width:42ch">'+esc(avisoFalta(c))+'</p>':'')+'</div>';
-  const foot=(c.whatsapp?bvBtn(c,'Abrir WhatsApp','btn wa'):'')+'<button class="btn primary" data-act="novavenda" data-c="'+c.id+'">Registrar uma venda</button><button class="btn" data-act="closesheet">Fechar</button>';
+  const foot=(c.whatsapp?bvBtn(c,'Abrir WhatsApp','btn wa'):'')+'<button class="btn primary" data-act="novavenda" data-c="'+c.id+'">Registrar uma venda</button>'+(modOn('exames')?'<button class="btn" data-act="exagendarcli" data-c="'+c.id+'">Agendar exame</button>':'')+'<button class="btn" data-act="closesheet">Fechar</button>';
   return sheetShell('Cliente cadastrado',body,foot);
 }
 
@@ -4623,6 +4623,7 @@ Object.assign(A,{
   exfeitospdf(){exFeitosPdf()},
   exconvrec(){exConvLoad(true)},
   exnovo(){EX.form={id:'',nome:'',whatsapp:'',data:addDays(todayStr(),1),hora:'09:00'};render()},
+  exagendarcli(d){const c=S.clientes[d.c];if(!c)return;closeSheet();ui.tab='exames';EX.sub='agenda';EX.form={id:'',nome:c.nome,whatsapp:maskTel(exSoDig(c.whatsapp||'').replace(/^55/,'')),data:addDays(todayStr(),1),hora:'09:00'};render();setTimeout(()=>{const f=document.querySelector('[data-exfm="data"]');if(f)f.scrollIntoView({behavior:'smooth',block:'center'})},120)},
   exedit(d){const x=(EX.ag||[]).find(a=>a.id===d.id);if(!x)return;EX.form={id:x.id,nome:x.nome,whatsapp:maskTel(String(x.whatsapp||'').replace(/^55/,'')),data:x.data,hora:exHora(x.hora),loc:(g=>g>=0?g:null)(x.local?exGrupoLocal(x.local):exGrupoDe(x.data)),orig:{data:x.data,hora:exHora(x.hora),local:JSON.stringify(x.local||null)}};render();setTimeout(()=>{const f=document.querySelector('[data-exfm="nome"]');if(f)f.closest('.card').scrollIntoView({behavior:'smooth',block:'start'})},50)},
   excancelarform(){EX.form=null;render()},
   async exsalvarform(){
