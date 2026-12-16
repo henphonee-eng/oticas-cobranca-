@@ -4320,10 +4320,11 @@ Object.assign(A,{async wadisparo(){
   if(!nums.length)return toast('Cole pelo menos um número');
   if(tipo==='texto'&&!texto)return toast('Escreva a mensagem');
   if(tipo!=='texto'&&!arq)return toast('Escolha o arquivo de '+(tipo==='audio'?'áudio':'imagem'));
-  if(arq&&!(tipo==='imagem'?arq.type.startsWith('image/'):arq.type.startsWith('audio/')))return toast('Esse arquivo não é de '+(tipo==='audio'?'áudio':'imagem'));
+  const ext=arq?(arq.name.split('.').pop()||'').toLowerCase():'';const MIMES={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',ogg:'audio/ogg',opus:'audio/ogg',mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',wav:'audio/wav'};const mime=arq?(arq.type||MIMES[ext]||''):'';
+  if(arq&&!(tipo==='imagem'?mime.startsWith('image/'):mime.startsWith('audio/')))return toast('Esse arquivo não é de '+(tipo==='audio'?'áudio':'imagem')+'. Use JPG, PNG ou WEBP para imagem; MP3, M4A ou OGG para áudio.');
   if(!confirm('Enviar para '+nums.length+' número(s)? Os envios saem aos poucos, no horário e no limite diário da ótica.'))return;
   let midia=null;
-  if(arq){const path=OTICA.id+'/disparo/'+Date.now()+'-'+arq.name.replace(/[^\w.-]/g,'_');const up=await sb.storage.from('ads-midia').upload(path,arq,{contentType:arq.type,upsert:false});if(up.error)return toast('Não consegui enviar o arquivo: '+up.error.message);midia=sb.storage.from('ads-midia').getPublicUrl(path).data.publicUrl}
+  if(arq){const path=OTICA.id+'/disparo/'+Date.now()+'-'+arq.name.replace(/[^\w.-]/g,'_');const up=await sb.storage.from('ads-midia').upload(path,arq,{contentType:mime,upsert:false});if(up.error)return toast('Não consegui enviar o arquivo: '+up.error.message);midia=sb.storage.from('ads-midia').getPublicUrl(path).data.publicUrl}
   const r=await sb.rpc('wa_disparo',{p_otica:OTICA.id,p_nome:'Disparo',p_tipo:tipo,p_texto:texto,p_midia:midia,p_numeros:nums});
   if(r.error)return toast(r.error.message);
   const d=r.data;toast(d.ok+' na fila · '+d.invalidos+' número(s) inválido(s) · '+d.optout+' pediram para sair');
