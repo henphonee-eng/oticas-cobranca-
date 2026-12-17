@@ -1711,7 +1711,7 @@ function makeVenda(clienteId,d){
   const parcelas=[];
   if(c.entrada>0)parcelas.push({n:0,tipo:'entrada',venc:d.data,valor:c.entrada,pago:true,pagoEm:d.data,contatoEm:null,forma:d.formaEntrada||'Pix'});
   splitParcelas(c.saldo,d.n,d.primeira,d.freq).forEach(p=>parcelas.push(p));
-  return {id:uid(),clienteId:clienteId,data:d.data,itens:d.itens.map(it=>({tipo:it.tipo,nome:it.nome,qtd:it.qtd,valor:it.valor,juros:it.juros,lenteId:it.lenteId||''})),
+  return {id:uid(),clienteId:clienteId,data:d.data,itens:d.itens.map(it=>({tipo:it.tipo,nome:it.nome,qtd:it.qtd,valor:it.valor,juros:it.juros,lenteId:it.lenteId||'',...(it.forn?{forn:it.forn}:{})})),
     jurosVenda:d.jurosVenda||0,jurosParc:d.jurosParc||0,base:c.base,juros:c.juros,total:c.total,entrada:c.entrada,saldo:c.saldo,n:parcelas.filter(p=>p.tipo==='parcela').length,forma:d.forma,obs:String(d.obs||'').trim(),parcelas:parcelas,criadoEm:Date.now(),...(d.freq==='semana'&&parcelas.some(p=>p.tipo==='parcela')?{freq:'semana'}:{}),...(d.forma==='Cartão de crédito'?{cartaoN:Math.max(1,Math.min(24,parseInt(d.cartaoN,10)||1)),cartaoParc:d.cartaoParc||0}:{})};
 }
 const vendasOk=()=>Object.values(S.vendas).filter(v=>!v.aguardando);
@@ -2603,8 +2603,16 @@ function dlOpen(k){
   el._reset();
 }
 /* ===== Fornecedores: comparativo de lentes entre distribuidores (dados em /fornecedores.json, vindos da planilha) ===== */
-const FN={dados:null,err:'',carregando:false,f:{t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''},ord:'preco',lim:40};
-async function fnCarregar(){if(FN.carregando||FN.dados)return;FN.carregando=true;try{const r=await fetch('/fornecedores.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);FN.dados=await r.json()}catch(e){FN.err='Não consegui carregar a tabela de fornecedores ('+e.message+').'}FN.carregando=false;if(ui.tab==='fornecedores')render()}
+const FN={arm:'normal',dados:null,err:'',carregando:false,f:{t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''},ord:'preco',lim:40};
+async function fnCarregar(){if(FN.carregando||FN.dados)return;FN.carregando=true;try{const r=await fetch('/fornecedores.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);FN.dados=await r.json()}catch(e){FN.err='Não consegui carregar a tabela de fornecedores ('+e.message+').'}FN.carregando=false;if(ui.tab==='fornecedores')render();if(ui.draft&&typeof renderItems==='function'&&document.getElementById('items')){renderItems();updateVenda()}}
+// Laboratório: custo do serviço para a lente (surfaçagem quando é bloco, montagem sempre; armação normal ou parafusada)
+function fnLabs(tipo,formato,arm){const S0=(FN.dados&&FN.dados.labs)||[];const tk=tipo==='Visão simples'?'vs':'multi';const surf=/^Bloco/.test(formato||'');const a=arm==='paraf'?'paraf':'normal';const out=[];
+  [...new Set(S0.map(x=>x.lab))].forEach(lab=>{const pick=k=>{const c=S0.filter(x=>x.lab===lab&&x.k===k&&(x.t===tk||x.t==='todos')&&(x.a===a||x.a==='todos'));if(!c.length)return null;const sp=c.filter(x=>x.t===tk);return (sp.length?sp:c).sort((p,q)=>p.p-q.p)[0]};
+    const sm=pick('surfmont'),su=pick('surf'),mo=pick('mont');const op=[];
+    if(sm)op.push({lab:lab,p:sm.p,n:sm.n});
+    if(surf){if(su&&mo)op.push({lab:lab,p:su.p+mo.p,n:su.n+' ('+fnBrl(su.p)+') + '+mo.n.toLowerCase()+' ('+fnBrl(mo.p)+')'})}else if(mo)op.push({lab:lab,p:mo.p,n:mo.n});
+    if(op.length)out.push(op.sort((p,q)=>p.p-q.p)[0])});
+  return out.sort((p,q)=>p.p-q.p)}
 const FN_CAMPOS=[['t','Tipo de lente'],['f','Formato'],['l','Linha (marca ou genérica)'],['m','Modelo (marca)'],['i','Índice'],['ma','Material'],['tr','Tratamento'],['d','Distribuidor']];
 function fnBate(x,ign){const f=FN.f;for(const [k] of FN_CAMPOS){if(k===ign)continue;if(f[k]&&String(x[k])!==f[k])return false}
   if(f.q&&ign!=='q'){const q=f.q.toLowerCase();if(!(x.n+' '+x.m+' '+x.tr+' '+x.d).toLowerCase().includes(q))return false}return true}
@@ -2628,28 +2636,57 @@ function viewFornecedores(){
   // recomendação: o mais barato entre o que foi escolhido, e o mais barato com mais distribuidores na disputa
   let rec='';
   if(filtrou&&L.length){const b=L.slice().sort((p,q)=>p.p-q.p)[0];const gb=g[fnChave(b)];const seg=gb.find(x=>x.d!==b.d);
-    const av=fnAvisos(b);
+    const av=fnAvisos(b);const lb=fnLabs(b.t,b.f,FN.arm)[0];
     rec='<div class="card" style="gap:6px;border-color:var(--ok);margin-bottom:14px"><span class="sub" style="margin:0">Recomendação para o que você escolheu</span><b style="font-size:17px">'+esc(b.d)+' · '+esc(b.n)+'</b><span>'+fnBrl(b.p)+' o par'+(b.px?' (até '+fnBrl(b.px)+' em graus altos)':'')+' · '+esc(fnSub(b))+' · '+esc(b.tr)+'</span>'+
+      (lb?'<span>Laboratório mais barato: <b>'+esc(lb.lab)+'</b> · '+esc(lb.n)+' · '+fnBrl(lb.p)+'</span><span style="font-size:16px">Custo total (lente + laboratório): <b>'+fnBrl(b.p+lb.p)+'</b></span>':'<span class="sub" style="margin:0">Nenhum laboratório cadastrado faz esse serviço'+(FN.arm==='paraf'?' com armação parafusada':'')+'.</span>')+
       (seg?'<span class="sub" style="margin:0">Segunda opção para a mesma lente: '+esc(seg.d)+' por '+fnBrl(seg.p)+(seg.p>b.p?' ('+fnBrl(seg.p-b.p)+' a mais)':'')+'.</span>':'<span class="sub" style="margin:0">Só este distribuidor tem exatamente essa lente na tabela.</span>')+
       (b.o?'<span class="sub" style="margin:0">Observação: '+esc(b.o)+'</span>':'')+(av.length?'<span class="chip warn" style="align-self:flex-start;white-space:normal">'+esc(av.join(' · '))+'</span>':'')+'</div>'}
   const filtros='<div class="card" style="gap:10px;margin-bottom:14px"><b>Qual lente você quer?</b><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">'+FN_CAMPOS.map(([k,l])=>fnSel(k,l)).join('')+
     '<div class="field"><span>Buscar marca ou produto</span><input type="search" id="fn-q" value="'+esc(FN.f.q)+'" placeholder="Ex.: Kodak, Transitions, Orgaline"></div>'+
+    '<div class="field"><span>Armação (laboratório)</span><select data-fnarm="1"><option value="normal"'+(FN.arm==='normal'?' selected':'')+'>Normal (aro fechado ou nylon)</option><option value="paraf"'+(FN.arm==='paraf'?' selected':'')+'>Parafusada</option></select></div>'+
     '<div class="field"><span>Ordenar</span><select data-fnord="1"><option value="preco"'+(FN.ord==='preco'?' selected':'')+'>Mais barata primeiro</option><option value="opcoes"'+(FN.ord==='opcoes'?' selected':'')+'>Mais distribuidores primeiro</option><option value="tipo"'+(FN.ord==='tipo'?' selected':'')+'>Por tipo</option></select></div></div>'+
     '<div class="foot-row"><span class="sub" style="margin:0">'+plural(grupos.length,'lente','lentes')+' · '+plural(L.length,'preço','preços')+'</span>'+(filtrou?'<button class="btn sm" data-act="fnlimpar">Limpar filtros</button>':'')+'</div></div>';
-  const lista=grupos.slice(0,FN.lim).map(a=>{const x=a[0],min=a[0].p,ds=new Set(a.map(y=>y.d)).size;
+  const lista=grupos.slice(0,FN.lim).map(a=>{const x=a[0],min=a[0].p,ds=new Set(a.map(y=>y.d)).size;const labs=fnLabs(x.t,x.f,FN.arm),lb=labs[0];
     return '<div class="card" style="gap:6px;margin-bottom:10px"><div class="sale-top"><div><b>'+esc(fnTitulo(x))+'</b><div class="sub" style="margin:2px 0 0">'+esc(fnSub(x))+'</div></div><div style="text-align:right"><b>'+fnBrl(min)+'</b><div class="sub" style="margin:2px 0 0">'+plural(ds,'distribuidor','distribuidores')+'</div></div></div>'+
-    '<div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Distribuidor</th><th>Produto</th><th>A partir de (par)</th><th>Máx.</th><th>Observação</th></tr></thead><tbody>'+
-    a.map(y=>'<tr'+(y.p===min?' style="background:var(--ok-bg)"':'')+'><td>'+esc(y.d)+(y.p===min?' <span class="chip ok">Mais barata</span>':'')+'<div class="sub" style="margin:0">'+esc(y.dt)+'</div></td><td>'+esc(y.n)+(y.pr?'<div class="sub" style="margin:0">⚠ '+esc(y.pr)+'</div>':'')+'</td><td><b>'+fnBrl(y.p)+'</b>'+(y.p>min?'<div class="sub" style="margin:0">+'+fnBrl(y.p-min)+'</div>':'')+'</td><td>'+(y.px?fnBrl(y.px):'-')+'</td><td>'+esc(y.o||'-')+'</td></tr>').join('')+'</tbody></table></div></div>'}).join('');
+    (lb?'<div class="sub" style="margin:0">Laboratório: <b>'+esc(lb.lab)+'</b> '+fnBrl(lb.p)+' ('+esc(lb.n)+')'+(labs.length>1?' · outros: '+labs.slice(1).map(o=>esc(o.lab)+' '+fnBrl(o.p)).join(', '):'')+' · <b>custo total a partir de '+fnBrl(min+lb.p)+'</b></div>':'<div class="sub" style="margin:0">Sem laboratório cadastrado para este serviço'+(FN.arm==='paraf'?' (parafusada)':'')+'.</div>')+
+    '<div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Distribuidor</th><th>Produto</th><th>A partir de (par)</th><th>Com laboratório</th><th>Máx.</th><th>Observação</th></tr></thead><tbody>'+
+    a.map(y=>'<tr'+(y.p===min?' style="background:var(--ok-bg)"':'')+'><td>'+esc(y.d)+(y.p===min?' <span class="chip ok">Mais barata</span>':'')+'<div class="sub" style="margin:0">'+esc(y.dt)+'</div></td><td>'+esc(y.n)+(y.pr?'<div class="sub" style="margin:0">⚠ '+esc(y.pr)+'</div>':'')+'</td><td><b>'+fnBrl(y.p)+'</b>'+(y.p>min?'<div class="sub" style="margin:0">+'+fnBrl(y.p-min)+'</div>':'')+'</td><td>'+(lb?fnBrl(y.p+lb.p):'-')+'</td><td>'+(y.px?fnBrl(y.px):'-')+'</td><td>'+esc(y.o||'-')+'</td></tr>').join('')+'</tbody></table></div></div>'}).join('');
   const mais=grupos.length>FN.lim?'<button class="btn" data-act="fnmais">Mostrar mais '+Math.min(40,grupos.length-FN.lim)+'</button>':'';
   const D=FN.dados.datas||{};
-  const extras='<details style="margin-top:16px"><summary>Data da tabela de cada distribuidor</summary><div class="bi-tbw" style="max-height:none"><table><tbody>'+Object.keys(D).map(k=>'<tr><td><b>'+esc(k)+'</b></td><td>'+esc(D[k])+'</td></tr>').join('')+'</tbody></table></div></details>'+
+  const extras='<details style="margin-top:16px" open><summary>Laboratórios (serviço por par)</summary><div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Laboratório</th><th>Serviço</th><th>Preço</th></tr></thead><tbody>'+(FN.dados.labs||[]).map(o=>'<tr><td>'+esc(o.lab)+'</td><td>'+esc(o.n)+'</td><td>'+fnBrl(o.p)+'</td></tr>').join('')+'</tbody></table></div><p class="sub">Lente surfaçada (bloco) soma surfaçagem e montagem. Lente pronta (acabada ou digital) leva só a montagem.</p></details>'+
+    '<details style="margin-top:10px"><summary>Data da tabela de cada distribuidor</summary><div class="bi-tbw" style="max-height:none"><table><tbody>'+Object.keys(D).map(k=>'<tr><td><b>'+esc(k)+'</b></td><td>'+esc(D[k])+'</td></tr>').join('')+'</tbody></table></div></details>'+
     '<details style="margin-top:10px"><summary>Outros itens (serviços de laboratório e produtos fora da comparação)</summary><div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Distribuidor</th><th>Item</th><th>Preço</th><th>Observação</th></tr></thead><tbody>'+FN.dados.outros.map(o=>'<tr><td>'+esc(o.d)+'</td><td>'+esc(o.n)+'</td><td>'+fnBrl(o.p)+'</td><td>'+esc(o.o||'-')+'</td></tr>').join('')+'</tbody></table></div></details>'+
     ((FN.dados.notas||[]).length?'<details style="margin-top:10px"><summary>Como ler os preços e premissas da planilha</summary><div class="card" style="gap:8px;margin-top:8px">'+FN.dados.notas.map(n=>'<p style="margin:0">'+(n[1]?'<b>'+esc(n[1])+':</b> ':'• ')+esc(n[2])+'</p>').join('')+'</div></details>':'')+
     '<p class="sub" style="margin-top:12px">Preços por par de lentes, da faixa de grau mais simples. Compare só lentes do mesmo formato: acabada, bloco e digital têm custos diferentes.</p>';
   return pageHead('Fornecedores','Escolha a lente e veja o distribuidor mais barato')+rec+filtros+(lista||'<div class="card"><p class="sub" style="margin:0">Nenhuma lente com esses filtros. Tire algum filtro.</p></div>')+mais+extras;
 }
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.fn!==undefined){FN.f[t.dataset.fn]=t.value;FN.lim=40;render()}else if(t.dataset&&t.dataset.fnord){FN.ord=t.value;render()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.fn!==undefined){FN.f[t.dataset.fn]=t.value;FN.lim=40;render()}else if(t.dataset&&t.dataset.fnord){FN.ord=t.value;render()}else if(t.dataset&&t.dataset.fnarm){FN.arm=t.value;render()}});
 let fnQT=0;document.addEventListener('input',e=>{const t=e.target;if(t.id!=='fn-q')return;clearTimeout(fnQT);fnQT=setTimeout(()=>{FN.f.q=t.value.trim();FN.lim=40;render();const n=document.getElementById('fn-q');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350)});
+// ===== Custo do fornecedor na venda: adivinha a lente pelo nome, deixa ajustar e mostra o mais barato + laboratório
+function fnGuess(nome,tp){const n=(String(nome||'')+' '+String(tp||'')).toUpperCase();
+  const t=/BIFOC/.test(n)?'Bifocal':/MULT/.test(n)?'Multifocal':'Visão simples';
+  const f=/SEMI/.test(n)?'Bloco (surfaçada)':/DIGITAL|FREE/.test(n)?'Digital free form':t==='Visão simples'?'Acabada (lente pronta)':'Bloco (surfaçada)';
+  const im=n.match(/1[.,](49|50|56|59|61|67|74)/);const i=im?'1.'+im[1]:(/POLI|POLY|POLIC/.test(n)?'1.59':'1.56');
+  const foto=/FOTO/.test(n),blue=/BLUE|AZUL/.test(n),ar=/(^|[^A-Z])AR([^A-Z]|$)|ANTIRR/.test(n);
+  const tr=/TRANSIT/.test(n)?'Transitions G8':foto&&blue?'Foto + Blue':foto&&ar?'Foto + AR':foto?'Fotossensível':blue?'Filtro azul (Blue)':ar?'Antirreflexo (AR)':'Incolor (sem tratamento)';
+  return {t:t,f:f,i:i,tr:tr,a:'normal'}}
+const FNV_K=['t','f','i','tr'];
+function fnvOpts(fx,k){const ix=FNV_K.indexOf(k);const v={};FN.dados.lentes.forEach(x=>{for(let j=0;j<ix;j++)if(x[FNV_K[j]]!==fx[FNV_K[j]])return;v[x[k]]=1});return Object.keys(v).sort((a,b)=>a.localeCompare(b,'pt'))}
+function fnvNorm(fx){FNV_K.forEach(k=>{const o=fnvOpts(fx,k);if(!o.includes(fx[k]))fx[k]=(k==='i'&&o.includes('1.56'))?'1.56':(o[0]||'')});return fx}
+function fnvMelhor(fx){const r=FN.dados.lentes.filter(x=>FNV_K.every(k=>x[k]===fx[k])).sort((p,q)=>p.p-q.p);if(!r.length)return null;const b=r[0],lb=fnLabs(fx.t,fx.f,fx.a)[0];const c=v=>Math.round(v*100);
+  return {d:b.d,n:b.n,p:c(b.p),dt:b.dt,lab:lb?lb.lab:'',labn:lb?lb.n:'',labp:lb?c(lb.p):0,custo:c(b.p)+(lb?c(lb.p):0),seg:r.find(x=>x.d!==b.d)?{d:r.find(x=>x.d!==b.d).d,p:c(r.find(x=>x.d!==b.d).p)}:null,fx:Object.assign({},fx)}}
+function fnVendaHtml(it,i){
+  if(!FN.dados){fnCarregar();return '<p class="sub" style="margin:6px 0 0">'+(FN.err?esc(FN.err):'Carregando custo dos fornecedores…')+'</p>'}
+  if(!it.nome){it.forn=null;return ''}
+  if(!it.fx)it.fx=fnGuess(it.nome,(S.lentes[it.lenteId]||{}).tipo);fnvNorm(it.fx);const m=fnvMelhor(it.fx);it.forn=m;
+  const sel=(k,lab,ops)=>'<label class="field" style="min-width:0"><span>'+lab+'</span><select data-fnv="'+i+'|'+k+'">'+ops.map(o=>{const v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(it.fx[k]===v?' selected':'')+'>'+esc(l)+'</option>'}).join('')+'</select></label>';
+  const venda=parseMoney(it.valor)*Math.max(1,parseInt(it.qtd,10)||1),custo=m?m.custo*Math.max(1,parseInt(it.qtd,10)||1):0;
+  return '<details class="fnv" open style="margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px"><summary style="cursor:pointer"><b>Custo no fornecedor</b>'+(m?' · '+brl(m.custo):'')+'</summary>'+
+    '<div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:6px">'+sel('t','Tipo',fnvOpts(it.fx,'t'))+sel('f','Formato',fnvOpts(it.fx,'f'))+sel('i','Índice',fnvOpts(it.fx,'i'))+sel('tr','Tratamento',fnvOpts(it.fx,'tr'))+sel('a','Armação',[['normal','Normal'],['paraf','Parafusada']])+'</div>'+
+    (m?'<div style="margin-top:6px;display:grid;gap:2px"><span>Mais barato: <b>'+esc(m.d)+'</b> · '+esc(m.n)+' · '+brl(m.p)+'</span>'+(m.seg?'<span class="meta">Segunda opção: '+esc(m.seg.d)+' · '+brl(m.seg.p)+'</span>':'')+
+      (m.lab?'<span>Laboratório: <b>'+esc(m.lab)+'</b> · '+esc(m.labn)+' · '+brl(m.labp)+'</span>':'<span class="meta">Nenhum laboratório cadastrado faz esse serviço.</span>')+
+      '<span>Preço de custo: <b>'+brl(m.custo)+'</b>'+(venda>0?' · Lucro na lente: <b>'+brl(venda-custo)+'</b>':'')+'</span></div>':'<p class="sub" style="margin:6px 0 0">Sem preço na tabela para essa combinação. Ajuste os campos acima.</p>')+'</details>'}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.fnv||!ui.draft)return;const [i,k]=t.dataset.fnv.split('|');const it=ui.draft.itens[+i];if(!it)return;it.fx=it.fx||fnGuess(it.nome);it.fx[k]=t.value;renderItems();updateVenda()});
 function viewLentes(){
   return pageHead('Tabela de lentes','Cadastre cada lente com o valor. Na venda, escolha a lente e, se quiser, ponha juros em cima.')+
   '<div class="card"><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="field"><span>Lente</span><input id="ln-nome" type="text" placeholder="Ex.: Resina 1.67 com antirreflexo"></div><div class="field"><span>Tipo</span><input id="ln-tipo" type="text" list="tipos" placeholder="Multifocal"></div><div class="field"><span>Valor (R$)</span><input id="ln-valor" type="text" inputmode="decimal" placeholder="0,00"></div></div><div><button class="btn primary" data-act="addlente">Adicionar lente</button></div></div>'+
@@ -2832,9 +2869,9 @@ function sheetVenda(id){
   '<div class="sec"><div class="chips">'+chip+'<span class="chip">'+esc(v.forma)+'</span><span class="chip">'+fmtDate(v.data)+'</span>'+demoTag(v)+'</div>'+pgDataChip(v)+
   '<dl class="kv"><dt>Cliente</dt><dd><b>'+esc(c.nome)+'</b></dd><dt>WhatsApp</dt><dd>'+esc(c.whatsapp||'-')+'</dd><dt>CPF</dt><dd>'+esc(c.cpf||'-')+'</dd><dt>Endereço</dt><dd>'+esc(c.endereco||'-')+'</dd></dl>'+
   (S.clientes[v.clienteId]?'<div><button class="btn sm" data-act="editcliente" data-c="'+c.id+'">Editar dados do cliente</button></div>':'')+'</div>'+
-  '<div class="sec"><h3>Itens</h3><div class="stack">'+v.itens.map(i=>{const b=Math.round(i.valor*i.qtd);const t=Math.round(b*(1+(i.juros||0)/100));return '<div class="sum-row"><span>'+(i.qtd>1?i.qtd+'x ':'')+esc(i.nome)+(i.juros?' <span class="meta">(+'+String(i.juros).replace('.',',')+'% de juros)</span>':'')+'</span><b class="num">'+brl(t)+'</b></div>'}).join('')+'</div>'+
+  '<div class="sec"><h3>Itens</h3><div class="stack">'+v.itens.map(i=>{const b=Math.round(i.valor*i.qtd);const t=Math.round(b*(1+(i.juros||0)/100));return '<div class="sum-row"><span>'+(i.qtd>1?i.qtd+'x ':'')+esc(i.nome)+(i.juros?' <span class="meta">(+'+String(i.juros).replace('.',',')+'% de juros)</span>':'')+'</span><b class="num">'+brl(t)+'</b></div>'+(i.forn?'<div class="meta" style="margin:-4px 0 4px">Custo: '+esc(i.forn.d)+' '+brl(i.forn.p)+(i.forn.lab?' + '+esc(i.forn.lab)+' '+brl(i.forn.labp):'')+' = '+brl(i.forn.custo*i.qtd)+'</div>':'')}).join('')+'</div>'+
   '<div class="sum">'+(v.juros>0?'<div class="sum-row"><span>Itens sem juros</span><span>'+brl(v.base)+'</span></div><div class="sum-row"><span>Juros'+(v.jurosVenda?' (inclui '+String(v.jurosVenda).replace('.',',')+'% sobre a venda)':'')+(v.jurosParc?' (inclui '+String(v.jurosParc).replace('.',',')+'% nas parcelas)':'')+'</span><span>'+brl(v.juros)+'</span></div>':'')+
-  '<div class="sum-row big"><span>Total</span><span>'+brl(v.total)+'</span></div>'+(ehCartao(v)?'<div class="sum-row"><span>Cartão de crédito</span><span>'+esc((v.cartaoN||1)+'x'+(v.cartaoParc?' de '+brl(v.cartaoParc):''))+'</span></div>':'<div class="sum-row"><span>Entrada</span><span>'+brl(v.entrada)+'</span></div><div class="sum-row"><span>Saldo parcelado</span><span>'+(v.n?v.n+'x · '+brl(v.saldo):'-')+'</span></div>'+(v.n&&parcResumo(v)?'<p class="meta" style="margin:6px 0 0">'+esc(parcResumo(v))+'</p>':''))+(v.aguardando?'':'<div class="sum-row hl"><span>Já recebido</span><span>'+brl(pago)+'</span></div>')+'</div></div>'+
+  '<div class="sum-row big"><span>Total</span><span>'+brl(v.total)+'</span></div>'+((cu=>cu>0?'<div class="sum-row"><span>Custo das lentes (fornecedor + laboratório)</span><span>'+brl(cu)+'</span></div><div class="sum-row hl"><span>Lucro estimado</span><span>'+brl(v.total-cu)+'</span></div>':'')((v.itens||[]).reduce((a,i)=>a+(i.forn?i.forn.custo*i.qtd:0),0)))+(ehCartao(v)?'<div class="sum-row"><span>Cartão de crédito</span><span>'+esc((v.cartaoN||1)+'x'+(v.cartaoParc?' de '+brl(v.cartaoParc):''))+'</span></div>':'<div class="sum-row"><span>Entrada</span><span>'+brl(v.entrada)+'</span></div><div class="sum-row"><span>Saldo parcelado</span><span>'+(v.n?v.n+'x · '+brl(v.saldo):'-')+'</span></div>'+(v.n&&parcResumo(v)?'<p class="meta" style="margin:6px 0 0">'+esc(parcResumo(v))+'</p>':''))+(v.aguardando?'':'<div class="sum-row hl"><span>Já recebido</span><span>'+brl(pago)+'</span></div>')+'</div></div>'+
   (v.obs?'<div class="sec"><h3>Observações</h3><p style="margin:0;overflow-wrap:anywhere">'+esc(v.obs)+'</p></div>':'')+
   (v.aguardando?'<div class="sec"><h3>Plano combinado</h3><div class="stack">'+v.parcelas.map(p=>'<div class="sum-row"><span>'+esc(pLabel(v,p))+' · '+(p.tipo==='entrada'?'na confirmação':fmtDate(p.venc))+'</span><b class="num">'+brl(p.valor)+'</b></div>').join('')+'</div><p class="sub">Nada disso conta como venda ainda. Ao confirmar o pagamento, a venda é criada e a entrada é registrada como recebida.</p></div>':'<div class="sec"><h3>Parcelas</h3><div class="stack">'+v.parcelas.map((p,i)=>pRow({v:v,p:p,i:i,c:c},{sheet:true})).join('')+'</div></div>')+
   (v.aguardando?'':entregaSec(v,c))+
@@ -2856,7 +2893,7 @@ function newDraft(cid){return {editId:'',clienteId:cid||(Object.keys(S.clientes)
 function editDraft(v){
   const par=v.parcelas.filter(p=>p.tipo==='parcela'&&p.parte!==2);const pct=x=>x?String(x).replace('.',','):'';const ent=v.parcelas.find(p=>p.tipo==='entrada');
   return {editId:v.id,clienteId:v.clienteId,novo:{nome:'',cpf:'',whatsapp:'',endereco:''},
-    itens:v.itens.map(i=>({tipo:i.tipo,nome:i.nome,qtd:String(i.qtd),valor:centsToStr(i.valor),juros:pct(i.juros),lenteId:i.lenteId||''})),
+    itens:v.itens.map(i=>({tipo:i.tipo,nome:i.nome,qtd:String(i.qtd),valor:centsToStr(i.valor),juros:pct(i.juros),lenteId:i.lenteId||'',fx:i.forn&&i.forn.fx?Object.assign({},i.forn.fx):null,forn:i.forn||null})),
     jurosVenda:pct(v.jurosVenda),jurosParc:pct(v.jurosParc),entrada:v.entrada?centsToStr(v.entrada):'',formaEntrada:(ent&&ent.forma)||'Pix',n:String(par.length),primeira:par.length?par[0].venc:addMonths(todayStr(),1),freq:v.freq==='semana'?'semana':'mes',forma:v.forma,legPix:v.forma==='Pix'&&par.length>0,cartaoN:String(v.cartaoN||1),cartaoParc:v.cartaoParc?centsToStr(v.cartaoParc):'',data:v.data,obs:v.obs||'',aguardando:!!v.aguardando,pagarEm:v.pagarEm||'',vendedorId:v.vendedorId||'',entrega:v.entregaPrev||''};
 }
 function pgDataField(D){
@@ -2894,7 +2931,7 @@ function renderItems(){
     const nm=it.tipo==='lente'
       ?'<select data-lente="'+i+'" aria-label="Lente"><option value="">'+(it.nome&&!S.lentes[it.lenteId]?esc(it.nome):ls.length?'Escolha a lente':'Nenhuma lente cadastrada')+'</option>'+ls.map(l=>'<option value="'+l.id+'"'+(l.id===it.lenteId?' selected':'')+'>'+esc(l.nome)+(l.tipo?' · '+esc(l.tipo):'')+' · '+brl(l.valor)+'</option>').join('')+'</select>'
       :'<input type="text" data-item="'+i+'" data-f="nome" value="'+esc(it.nome)+'" placeholder="Ex.: Armação, óculos de sol" aria-label="Produto" autocomplete="off">';
-    return '<div class="item"><div class="item-top"><span class="chip acc">'+(it.tipo==='lente'?'Lente':'Produto')+'</span><button class="ib" style="width:36px;height:36px" data-act="rmitem" data-i="'+i+'" aria-label="Remover item">&#215;</button></div>'+nm+
+    return '<div class="item"><div class="item-top"><span class="chip acc">'+(it.tipo==='lente'?'Lente':'Produto')+'</span><button class="ib" style="width:36px;height:36px" data-act="rmitem" data-i="'+i+'" aria-label="Remover item">&#215;</button></div>'+nm+(it.tipo==='lente'?fnVendaHtml(it,i):'')+
     '<div class="grid3"><div class="field"><span>Qtd</span><input type="number" min="1" inputmode="numeric" data-item="'+i+'" data-f="qtd" value="'+esc(it.qtd)+'"></div><div class="field"><span>Valor (R$)</span><input type="text" inputmode="decimal" data-item="'+i+'" data-f="valor" value="'+esc(it.valor)+'" placeholder="0,00"></div><div class="field" data-pgparc'+(isAvista(ui.draft)?' hidden':'')+'><span>Juros %</span><input type="text" inputmode="decimal" data-item="'+i+'" data-f="juros" value="'+esc(it.juros)+'" placeholder="0"></div></div>'+
     '<div class="item-bot"><span>Total do item</span><b data-line="'+i+'">R$ 0,00</b></div></div>';
   }).join('')+((D.itens.some(i=>i.tipo==='lente')&&!ls.length)?'<p class="sub">Cadastre suas lentes na aba Lentes e volte aqui.</p>':'');
@@ -2910,7 +2947,7 @@ function draftState(){
   else if(!D.clienteId)E('Escolha o cliente','#f-cli');
   if(D.clienteId&&!isAvista(D)&&lnBloq(D.clienteId)&&!(D.editId&&S.vendas[D.editId]&&!S.vendas[D.editId].aguardando&&S.vendas[D.editId].forma===D.forma))E('Cliente na lista negra: só pode comprar à vista (Pix ou cartão)','#f-cli');
   const av0=isAvista(D);
-  const itens=D.itens.map(it=>({tipo:it.tipo,nome:(it.nome||'').trim(),qtd:Math.max(1,parseInt(it.qtd,10)||1),valor:parseMoney(it.valor),juros:av0?0:parsePct(it.juros),lenteId:it.lenteId||''}));
+  const itens=D.itens.map(it=>({tipo:it.tipo,nome:(it.nome||'').trim(),qtd:Math.max(1,parseInt(it.qtd,10)||1),valor:parseMoney(it.valor),juros:av0?0:parsePct(it.juros),lenteId:it.lenteId||'',forn:it.tipo==='lente'&&it.forn?it.forn:null}));
   if(!itens.length)errs.push('Adicione ao menos um item');
   itens.forEach((it,i)=>{if(!it.nome)E('Item '+(i+1)+': '+(it.tipo==='lente'?'escolha a lente':'informe o nome do produto'),it.tipo==='lente'?'[data-lente="'+i+'"]':'[data-item="'+i+'"][data-f="nome"]');else if(it.valor<=0)E('Item '+(i+1)+': informe o valor','[data-item="'+i+'"][data-f="valor"]')});
   const av=isAvista(D),jv=av?0:parsePct(D.jurosVenda),jp=av?0:parsePct(D.jurosParc);
@@ -2933,6 +2970,7 @@ function updateVenda(){
   if(c.juros-c.jp>0)h+='<div class="sum-row"><span>Juros aplicados</span><span>'+brl(c.juros-c.jp)+'</span></div>';
   if(c.jp>0)h+='<div class="sum-row"><span>Juros nas parcelas ('+String(st.jp).replace('.',',')+'%)</span><span>'+brl(c.jp)+'</span></div>';
   h+='<div class="sum-row big"><span>Total</span><span>'+brl(c.total)+'</span></div>';
+  {const cu=st.itens.reduce((a,it)=>a+(it.forn?it.forn.custo*it.qtd:0),0);if(cu>0){const ls=st.itens.filter(it=>it.forn).map(it=>it.forn.d+(it.forn.lab?' + '+it.forn.lab:'')).join(', ');h+='<div class="sum-row"><span>Custo das lentes (fornecedor + laboratório)</span><span>'+brl(cu)+'</span></div><div class="sum-row hl"><span>Lucro estimado</span><span>'+brl(c.total-cu)+'</span></div><div class="meta">Mais barato: '+esc(ls)+'. Custo da armação e de outros produtos não entra.</div>'}}
   if(st.av&&ui.draft.forma==='Cartão de crédito'){const nn=parseInt(ui.draft.cartaoN,10)||1,pc=parseMoney(ui.draft.cartaoParc||'');h+='<div class="sum-row hl"><span>Cartão de crédito em '+nn+'x</span><span>'+(pc?nn+'x de '+brl(pc):brl(c.total))+'</span></div>';if(pc&&nn*pc!==c.total)h+='<div class="meta">Na maquininha o cliente paga '+brl(nn*pc)+' no total. Na venda fica '+brl(c.total)+'.</div>'}
   else if(st.av)h+='<div class="sum-row hl"><span>À vista no Pix</span><span>'+brl(c.total)+'</span></div>';
   else{h+='<div class="sum-row"><span>Entrada</span><span>'+brl(c.entrada)+'</span></div>';
@@ -5912,7 +5950,7 @@ function onField(e){
   if(t.dataset.os!==undefined&&ui.os)setPath(ui.os,t.dataset.os,t.value);
   if(t.dataset.fu!==undefined&&ui.fu)ui.fu[t.dataset.fu]=t.value;
   if(t.dataset.item!==undefined&&ui.draft){ui.draft.itens[+t.dataset.item][t.dataset.f]=t.value;updateVenda()}
-  if(ch&&t.dataset.lente!==undefined&&ui.draft){const it=ui.draft.itens[+t.dataset.lente];const l=S.lentes[t.value];it.lenteId=l?l.id:'';it.nome=l?l.nome:'';it.valor=l?centsToStr(l.valor):'';renderItems();updateVenda()}
+  if(ch&&t.dataset.lente!==undefined&&ui.draft){const it=ui.draft.itens[+t.dataset.lente];const l=S.lentes[t.value];it.lenteId=l?l.id:'';it.nome=l?l.nome:'';it.valor=l?centsToStr(l.valor):'';it.fx=null;it.forn=null;renderItems();updateVenda()}
   if(t.id==='q-v'){ui.vQuery=t.value;$('#vlist').innerHTML=vendasList()}
   if(t.id==='q-os'){if(ch)return;ui.osQ=t.value;$('#oslist').innerHTML=osLista();return}
   if(t.dataset.ossel!==undefined){if(!ch)return;ui.osSel=ui.osSel||{};if(t.checked)ui.osSel[t.dataset.ossel]=1;else delete ui.osSel[t.dataset.ossel];$('#oslist').innerHTML=osLista();return}
