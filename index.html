@@ -1773,6 +1773,7 @@ function refresh(){render();if(auth==='ok'&&ui.sheet&&(ui.sheet.kind==='venda'||
 const I=p=>'<svg viewBox="0 0 24 24">'+p+'</svg>';
 const ICON={
   exames:I('<rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 3v3M16 3v3"/><circle cx="12" cy="15" r="2.2"/>'),
+  fornecedores:I('<path d="M3 7h11v10H3zM14 10h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>'),
   demolentes:I('<circle cx="12" cy="12" r="3"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>'),
   painel:I('<rect x="3.5" y="3.5" width="7" height="8" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/><rect x="3.5" y="14.5" width="7" height="6" rx="1.5"/>'),
   agenda:I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
@@ -1807,10 +1808,10 @@ const ICON={
   sair:I('<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>')
 };
 const GLASSES='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11.5" cy="23" r="7"/><circle cx="28.5" cy="23" r="7"/><path d="M18.5 22c1-1.3 2-1.3 3 0M4.5 21 7 12M35.5 21 33 12"/></svg>';
-const TABS=[['painel','Painel'],['vendas','Vendas'],['aguard','Orçamentos'],['clientes','Clientes'],['cobrar','Cobrar'],['listanegra','Lista negra'],['entregas','Follow-up'],['agenda','Agenda financeira'],['os','Ordens de serviço'],['relacao','Relacionamento'],['caixa','Caixa'],['lentes','Lentes'],['demolentes','Demonstração de lentes'],['campanhas','Campanhas'],['financeiro','Financeiro'],['metas','Metas'],['relatorios','Relatórios'],['trafego','Tráfego Orgânico'],['whatsapp','WhatsApp Automático'],['agente','Agente de IA'],['wachat','Conversas do WhatsApp'],['exames','Exames de vista'],['ajustes','Ajustes']];
+const TABS=[['painel','Painel'],['vendas','Vendas'],['aguard','Orçamentos'],['clientes','Clientes'],['cobrar','Cobrar'],['listanegra','Lista negra'],['entregas','Follow-up'],['agenda','Agenda financeira'],['os','Ordens de serviço'],['relacao','Relacionamento'],['caixa','Caixa'],['lentes','Lentes'],['fornecedores','Fornecedores'],['demolentes','Demonstração de lentes'],['campanhas','Campanhas'],['financeiro','Financeiro'],['metas','Metas'],['relatorios','Relatórios'],['trafego','Tráfego Orgânico'],['whatsapp','WhatsApp Automático'],['agente','Agente de IA'],['wachat','Conversas do WhatsApp'],['exames','Exames de vista'],['ajustes','Ajustes']];
 /* grupos do menu por finalidade: vendas e loja, clientes (follow-up, WhatsApp, campanhas, exames), financeiro (cobrar, agenda financeira, caixa...) e sistema */
-const TGORD=['painel','vendas','aguard','os','lentes','demolentes','clientes','relacao','entregas','trafego','wachat','whatsapp','agente','campanhas','site','exames','cobrar','listanegra','agenda','caixa','financeiro','metas','relatorios','ajustes'];
-const TGRP={painel:'',vendas:'Vendas e loja',aguard:'Vendas e loja',os:'Vendas e loja',lentes:'Vendas e loja',demolentes:'Vendas e loja',clientes:'Clientes',relacao:'Clientes',entregas:'Clientes',whatsapp:'Clientes',wachat:'Clientes',trafego:'Clientes',agente:'Clientes',campanhas:'Clientes',site:'Clientes',agenda:'Financeiro',exames:'Clientes',cobrar:'Financeiro',listanegra:'Financeiro',caixa:'Financeiro',financeiro:'Financeiro',metas:'Financeiro',relatorios:'Financeiro',ajustes:'Sistema'};
+const TGORD=['painel','vendas','aguard','os','lentes','fornecedores','demolentes','clientes','relacao','entregas','trafego','wachat','whatsapp','agente','campanhas','site','exames','cobrar','listanegra','agenda','caixa','financeiro','metas','relatorios','ajustes'];
+const TGRP={painel:'',vendas:'Vendas e loja',aguard:'Vendas e loja',os:'Vendas e loja',lentes:'Vendas e loja',fornecedores:'Vendas e loja',demolentes:'Vendas e loja',clientes:'Clientes',relacao:'Clientes',entregas:'Clientes',whatsapp:'Clientes',wachat:'Clientes',trafego:'Clientes',agente:'Clientes',campanhas:'Clientes',site:'Clientes',agenda:'Financeiro',exames:'Clientes',cobrar:'Financeiro',listanegra:'Financeiro',caixa:'Financeiro',financeiro:'Financeiro',metas:'Financeiro',relatorios:'Financeiro',ajustes:'Sistema'};
 function tabsGrp(tv,fn){let g='',o='';const ix=k=>{const n=TGORD.indexOf(k);return n<0?99:n};tv=tv.map((t,n)=>[t,n]).sort((a,b)=>ix(a[0][0])-ix(b[0][0])||a[1]-b[1]).map(x=>x[0]);tv.forEach(t=>{const k=TGRP[t[0]]||'';if(k&&k!==g){o+='<div class="tgrp'+''+'" aria-hidden="true">'+k+'</div>'}g=k;o+=fn(t)});return o}
 const saudacao=()=>{const h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'};
 function admTabInicial(){const q=new URLSearchParams(location.search),t=q.get('tab');if(t){q.delete('tab');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:''))}return t==='mensal'?'mensal':t==='iauso'?'iauso':'admin'}
@@ -1822,12 +1823,12 @@ function tabsVis(){
   if(!OTICA)return IS_ADMIN?[ADMTAB,MENSTAB,IATAB].concat(PROSPTABS):[];
   let t=TABS.filter(x=>x[0]!=='whatsapp'||(ROLE==='dono'&&modOn('wa')));
   t=t.filter(x=>x[0]!=='exames'||ROLE==='dono'||modOn('exames'));
-  t=t.filter(x=>ROLE==='dono'||!['caixa','lentes','ajustes','financeiro','campanhas','site','relatorios'].includes(x[0]));
+  t=t.filter(x=>ROLE==='dono'||!['caixa','lentes','fornecedores','ajustes','financeiro','campanhas','site','relatorios'].includes(x[0]));
   if(ROLE!=='dono'){const ac=premAcTabs();if(ac){t=TABS.filter(x=>x[0]!=='ajustes'&&x[0]!=='whatsapp'&&(ac.includes(x[0])||x[0]==='demolentes'));if(!t.length)t=TABS.filter(x=>x[0]==='painel')}}
   if(IS_ADMIN)t=t.concat([ADMTAB,MENSTAB,IATAB],PROSPTABS);
   return t;
 }
-function viewTab(){const k=ui.tab;return k==='painel'?viewPainel():k==='agenda'?viewAgenda():k==='vendas'?viewVendas():k==='aguard'?viewAguard():k==='entregas'?viewFollow():k==='os'?viewOS():k==='clientes'?viewClientes():k==='cobrar'?viewCobrar():k==='listanegra'?viewListaNegra():k==='relacao'?viewRelacao():k==='caixa'?viewCaixa():k==='lentes'?viewLentes():k==='demolentes'?viewDemoLentes():k==='admin'?viewAdmin():k==='iauso'?viewAdmIA():k==='mensal'?viewMensal():k==='relatorios'?viewRelatorios():(k==='financeiro'||k==='metas'||k==='campanhas'||k==='premium'||k==='whatsapp'||k==='exames'||k==='wachat'||k==='site'||k==='trafego'||k==='agente')?premView(k):viewAjustes()}
+function viewTab(){const k=ui.tab;return k==='painel'?viewPainel():k==='agenda'?viewAgenda():k==='vendas'?viewVendas():k==='aguard'?viewAguard():k==='entregas'?viewFollow():k==='os'?viewOS():k==='clientes'?viewClientes():k==='cobrar'?viewCobrar():k==='listanegra'?viewListaNegra():k==='relacao'?viewRelacao():k==='caixa'?viewCaixa():k==='lentes'?viewLentes():k==='fornecedores'?viewFornecedores():k==='demolentes'?viewDemoLentes():k==='admin'?viewAdmin():k==='iauso'?viewAdmIA():k==='mensal'?viewMensal():k==='relatorios'?viewRelatorios():(k==='financeiro'||k==='metas'||k==='campanhas'||k==='premium'||k==='whatsapp'||k==='exames'||k==='wachat'||k==='site'||k==='trafego'||k==='agente')?premView(k):viewAjustes()}
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(auth==='ok')render()});
 const demoTag=o=>o&&o.exemplo?'<span class="demo">exemplo</span>':'';
@@ -2601,6 +2602,53 @@ function dlOpen(k){
   el.querySelector('.dl-nav').innerHTML=DL.map(x=>'<button type="button" data-k="'+x.k+'"'+(x.k===d.k?' class="on"':'')+'>'+x.n+'</button>').join('');
   el._reset();
 }
+/* ===== Fornecedores: comparativo de lentes entre distribuidores (dados em /fornecedores.json, vindos da planilha) ===== */
+const FN={dados:null,err:'',carregando:false,f:{t:'',f:'',i:'',ma:'',tr:'',d:'',q:''},ord:'preco',lim:40};
+async function fnCarregar(){if(FN.carregando||FN.dados)return;FN.carregando=true;try{const r=await fetch('/fornecedores.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);FN.dados=await r.json()}catch(e){FN.err='Não consegui carregar a tabela de fornecedores ('+e.message+').'}FN.carregando=false;if(ui.tab==='fornecedores')render()}
+const FN_CAMPOS=[['t','Tipo de lente'],['f','Formato'],['i','Índice'],['ma','Material'],['tr','Tratamento'],['d','Distribuidor']];
+function fnBate(x,ign){const f=FN.f;for(const [k] of FN_CAMPOS){if(k===ign)continue;if(f[k]&&String(x[k])!==f[k])return false}
+  if(f.q&&ign!=='q'){const q=f.q.toLowerCase();if(!(x.n+' '+x.m+' '+x.tr+' '+x.d).toLowerCase().includes(q))return false}return true}
+function fnOpcoes(k){const v={};FN.dados.lentes.forEach(x=>{if(fnBate(x,k))v[x[k]]=(v[x[k]]||0)+1});
+  const ord=k==='i'?(a,b)=>(a==='Não informado')-(b==='Não informado')||a.localeCompare(b):(a,b)=>a.localeCompare(b,'pt');
+  return Object.keys(v).sort(ord).map(o=>[o,v[o]])}
+function fnSel(k,lab){const cur=FN.f[k];const ops=fnOpcoes(k);
+  return '<div class="field"><span>'+lab+'</span><select data-fn="'+k+'"><option value="">Todos</option>'+ops.map(([o,n])=>'<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+esc(o)+' ('+n+')</option>').join('')+(cur&&!ops.some(o=>o[0]===cur)?'<option value="'+esc(cur)+'" selected>'+esc(cur)+' (0)</option>':'')+'</select></div>'}
+const fnChave=x=>[x.t,x.f,x.l,x.m,x.i,x.ma,x.tr].join('|');
+function fnTitulo(x){return x.t+' · '+x.tr+(x.m?' · '+x.m:'')}
+function fnSub(x){return x.f+' · índice '+x.i+' · '+x.ma}
+const fnBrl=v=>typeof v==='number'?brl(Math.round(v*100)):esc(String(v||'-'));
+function fnAvisos(x){const a=[];if(x.pr)a.push('Dado presumido: '+x.pr);if(/2025/.test(x.dt))a.push('Tabela de '+x.dt+': confirme o preço');if(/queima|promo/i.test(x.o))a.push(x.o);return a}
+function viewFornecedores(){
+  if(!FN.dados){fnCarregar();return pageHead('Fornecedores','Comparativo de preços de lentes entre os distribuidores')+'<div class="card"><p class="sub" style="margin:0">'+esc(FN.err||'Carregando a tabela…')+'</p></div>'}
+  const L=FN.dados.lentes.filter(x=>fnBate(x));
+  const g={};L.forEach(x=>{(g[fnChave(x)]=g[fnChave(x)]||[]).push(x)});
+  let grupos=Object.values(g).map(a=>a.sort((p,q)=>p.p-q.p||(p.px||p.p)-(q.px||q.p)));
+  if(FN.ord==='preco')grupos.sort((a,b)=>a[0].p-b[0].p);else if(FN.ord==='opcoes')grupos.sort((a,b)=>new Set(b.map(x=>x.d)).size-new Set(a.map(x=>x.d)).size||a[0].p-b[0].p);else grupos.sort((a,b)=>fnChave(a[0]).localeCompare(fnChave(b[0]),'pt'));
+  const filtrou=FN_CAMPOS.some(([k])=>FN.f[k])||FN.f.q;
+  // recomendação: o mais barato entre o que foi escolhido, e o mais barato com mais distribuidores na disputa
+  let rec='';
+  if(filtrou&&L.length){const b=L.slice().sort((p,q)=>p.p-q.p)[0];const gb=g[fnChave(b)];const seg=gb.find(x=>x.d!==b.d);
+    const av=fnAvisos(b);
+    rec='<div class="card" style="gap:6px;border-color:var(--ok);margin-bottom:14px"><span class="sub" style="margin:0">Recomendação para o que você escolheu</span><b style="font-size:17px">'+esc(b.d)+' · '+esc(b.n)+'</b><span>'+fnBrl(b.p)+' o par'+(b.px?' (até '+fnBrl(b.px)+' em graus altos)':'')+' · '+esc(fnSub(b))+' · '+esc(b.tr)+'</span>'+
+      (seg?'<span class="sub" style="margin:0">Segunda opção para a mesma lente: '+esc(seg.d)+' por '+fnBrl(seg.p)+(seg.p>b.p?' ('+fnBrl(seg.p-b.p)+' a mais)':'')+'.</span>':'<span class="sub" style="margin:0">Só este distribuidor tem exatamente essa lente na tabela.</span>')+
+      (b.o?'<span class="sub" style="margin:0">Observação: '+esc(b.o)+'</span>':'')+(av.length?'<span class="chip warn" style="align-self:flex-start;white-space:normal">'+esc(av.join(' · '))+'</span>':'')+'</div>'}
+  const filtros='<div class="card" style="gap:10px;margin-bottom:14px"><b>Qual lente você quer?</b><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">'+FN_CAMPOS.map(([k,l])=>fnSel(k,l)).join('')+
+    '<div class="field"><span>Buscar marca ou produto</span><input type="search" id="fn-q" value="'+esc(FN.f.q)+'" placeholder="Ex.: Kodak, Transitions, Orgaline"></div>'+
+    '<div class="field"><span>Ordenar</span><select data-fnord="1"><option value="preco"'+(FN.ord==='preco'?' selected':'')+'>Mais barata primeiro</option><option value="opcoes"'+(FN.ord==='opcoes'?' selected':'')+'>Mais distribuidores primeiro</option><option value="tipo"'+(FN.ord==='tipo'?' selected':'')+'>Por tipo</option></select></div></div>'+
+    '<div class="foot-row"><span class="sub" style="margin:0">'+plural(grupos.length,'lente','lentes')+' · '+plural(L.length,'preço','preços')+'</span>'+(filtrou?'<button class="btn sm" data-act="fnlimpar">Limpar filtros</button>':'')+'</div></div>';
+  const lista=grupos.slice(0,FN.lim).map(a=>{const x=a[0],min=a[0].p,ds=new Set(a.map(y=>y.d)).size;
+    return '<div class="card" style="gap:6px;margin-bottom:10px"><div class="sale-top"><div><b>'+esc(fnTitulo(x))+'</b><div class="sub" style="margin:2px 0 0">'+esc(fnSub(x))+'</div></div><div style="text-align:right"><b>'+fnBrl(min)+'</b><div class="sub" style="margin:2px 0 0">'+plural(ds,'distribuidor','distribuidores')+'</div></div></div>'+
+    '<div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Distribuidor</th><th>Produto</th><th>A partir de (par)</th><th>Máx.</th><th>Observação</th></tr></thead><tbody>'+
+    a.map(y=>'<tr'+(y.p===min?' style="background:var(--ok-bg)"':'')+'><td>'+esc(y.d)+(y.p===min?' <span class="chip ok">Mais barata</span>':'')+'<div class="sub" style="margin:0">'+esc(y.dt)+'</div></td><td>'+esc(y.n)+(y.pr?'<div class="sub" style="margin:0">⚠ '+esc(y.pr)+'</div>':'')+'</td><td><b>'+fnBrl(y.p)+'</b>'+(y.p>min?'<div class="sub" style="margin:0">+'+fnBrl(y.p-min)+'</div>':'')+'</td><td>'+(y.px?fnBrl(y.px):'-')+'</td><td>'+esc(y.o||'-')+'</td></tr>').join('')+'</tbody></table></div></div>'}).join('');
+  const mais=grupos.length>FN.lim?'<button class="btn" data-act="fnmais">Mostrar mais '+Math.min(40,grupos.length-FN.lim)+'</button>':'';
+  const D=FN.dados.datas||{};
+  const extras='<details style="margin-top:16px"><summary>Data da tabela de cada distribuidor</summary><div class="bi-tbw" style="max-height:none"><table><tbody>'+Object.keys(D).map(k=>'<tr><td><b>'+esc(k)+'</b></td><td>'+esc(D[k])+'</td></tr>').join('')+'</tbody></table></div></details>'+
+    '<details style="margin-top:10px"><summary>Outros itens (serviços de laboratório e produtos fora da comparação)</summary><div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Distribuidor</th><th>Item</th><th>Preço</th><th>Observação</th></tr></thead><tbody>'+FN.dados.outros.map(o=>'<tr><td>'+esc(o.d)+'</td><td>'+esc(o.n)+'</td><td>'+fnBrl(o.p)+'</td><td>'+esc(o.o||'-')+'</td></tr>').join('')+'</tbody></table></div></details>'+
+    '<p class="sub" style="margin-top:12px">Preços por par de lentes, da faixa de grau mais simples. Compare só lentes do mesmo formato: acabada, bloco e digital têm custos diferentes.</p>';
+  return pageHead('Fornecedores','Escolha a lente e veja o distribuidor mais barato')+rec+filtros+(lista||'<div class="card"><p class="sub" style="margin:0">Nenhuma lente com esses filtros. Tire algum filtro.</p></div>')+mais+extras;
+}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.fn!==undefined){FN.f[t.dataset.fn]=t.value;FN.lim=40;render()}else if(t.dataset&&t.dataset.fnord){FN.ord=t.value;render()}});
+let fnQT=0;document.addEventListener('input',e=>{const t=e.target;if(t.id!=='fn-q')return;clearTimeout(fnQT);fnQT=setTimeout(()=>{FN.f.q=t.value.trim();FN.lim=40;render();const n=document.getElementById('fn-q');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350)});
 function viewLentes(){
   return pageHead('Tabela de lentes','Cadastre cada lente com o valor. Na venda, escolha a lente e, se quiser, ponha juros em cima.')+
   '<div class="card"><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="field"><span>Lente</span><input id="ln-nome" type="text" placeholder="Ex.: Resina 1.67 com antirreflexo"></div><div class="field"><span>Tipo</span><input id="ln-tipo" type="text" list="tipos" placeholder="Multifocal"></div><div class="field"><span>Valor (R$)</span><input id="ln-valor" type="text" inputmode="decimal" placeholder="0,00"></div></div><div><button class="btn primary" data-act="addlente">Adicionar lente</button></div></div>'+
@@ -4352,6 +4400,7 @@ async wadisparo(){
   DSP.nums='';DSP.texto='';document.getElementById('dsp-arq').value='';
   WA.fila=null;DSPL.rows=null;render();
 }});
+Object.assign(A,{fnlimpar(){FN.f={t:'',f:'',i:'',ma:'',tr:'',d:'',q:''};FN.lim=40;render()},fnmais(){FN.lim+=40;render()}});
 function viewWa(){
   waGarante();const f=premFuWa();
   return pageHead('WhatsApp Automático','Mensagens que saem sozinhas pelo WhatsApp da ótica, de um programa no computador da loja')+premWaAjustes()+disparoHtml()+'<div class="panel" style="margin-top:16px"><div class="sh" style="margin-top:0"><h2>Fila de mensagens</h2><span class="sub num">'+(f?f.n:0)+'</span></div>'+(f?f.html:'')+'</div>';
