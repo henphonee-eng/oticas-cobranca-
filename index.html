@@ -390,6 +390,8 @@ button.kpi:hover{background:var(--surface-2)}
 .rx-grid>b{font-size:11.5px;color:var(--muted);font-weight:600}
 .rx-eye{font-weight:700;font-size:13px;color:var(--accent)}
 .rx-grid input{min-width:0;padding-inline:8px;text-align:center}
+.rx-in{display:flex;gap:4px;min-width:0;align-items:stretch}.rx-in input{flex:1;min-width:0}
+.rx-sig{flex:0 0 34px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);color:inherit;font-size:18px;font-weight:700;padding:0;cursor:pointer;touch-action:manipulation}.rx-sig:active{background:var(--line)}
 .adm-top{display:flex;align-items:center;gap:12px}
 .adm-logo{width:64px;height:44px;border-radius:8px;display:grid;place-items:center;flex:none;overflow:hidden;color:#fff;font-weight:700}
 .adm-logo img{max-width:88%;max-height:70%;object-fit:contain}
@@ -3017,7 +3019,9 @@ const blankReceita=()=>({data:todayStr(),medico:'',od:{esf:'',cil:'',eixo:''},oe
 function receitaVazia(r){return !(r.medico||r.obs||r.adicao||r.dnp||['od','oe'].some(k=>r[k]&&(r[k].esf||r[k].cil||r[k].eixo)))}
 function receitaForm(r,i,AT,PRE,rm){
   const n=p=>'data-'+AT+'="'+PRE+i+'.'+p+'"';
-  const inp=(p,ph,lab)=>'<input type="text" inputmode="decimal" '+n(p)+' value="'+esc(rxGet(r,p))+'" placeholder="'+ph+'" aria-label="'+lab+'">';
+  const inp0=(p,ph,lab)=>'<input type="text" inputmode="decimal" '+n(p)+' value="'+esc(rxGet(r,p))+'" placeholder="'+ph+'" aria-label="'+lab+'">';
+  // o teclado numérico do celular não tem "-" nem "+": botão ± troca o sinal
+  const inp=(p,ph,lab)=>/esf|cil|adicao/.test(p)?'<div class="rx-in">'+inp0(p,ph,lab)+'<button type="button" class="rx-sig" data-rxsig="1" aria-label="Trocar sinal de '+lab+'">±</button></div>':inp0(p,ph,lab);
   return '<div class="rx"><div class="grid2"><div class="field"><span>Data da receita</span><input type="date" '+n('data')+' value="'+esc(r.data||'')+'"></div><div class="field"><span>Médico ou clínica</span><input type="text" '+n('medico')+' value="'+esc(r.medico||'')+'"></div></div>'+
     '<div class="rx-grid"><span></span><b>Esférico</b><b>Cilíndrico</b><b>Eixo</b>'+
     '<span class="rx-eye" title="Olho direito">OD</span>'+inp('od.esf','-1,00','OD esférico')+inp('od.cil','-0,50','OD cilíndrico')+inp('od.eixo','90','OD eixo')+
@@ -3026,6 +3030,9 @@ function receitaForm(r,i,AT,PRE,rm){
     '<div class="field"><span>Observações da receita</span><textarea '+n('obs')+'>'+esc(r.obs||'')+'</textarea></div>'+
     (rm?'<div><button class="btn sm danger" type="button" data-act="rmreceita" data-i="'+i+'">Remover esta receita</button></div>':'')+'</div>';
 }
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('.rx-sig'))e.preventDefault()},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.rx-sig');if(!b)return;e.preventDefault();e.stopPropagation();const i=b.parentElement.querySelector('input');if(!i)return;
+  let v=i.value.trim();v=v.startsWith('-')?'+'+v.slice(1):v.startsWith('+')?'-'+v.slice(1):'-'+v;i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.focus();try{i.setSelectionRange(v.length,v.length)}catch(_){}},true);
 function receitasHtml(D){
   return '<p class="sub" style="margin:0">OD é o olho direito e OE é o olho esquerdo. Depois de preencher, toque em Salvar.</p>'+D.receitas.map((r,i)=>receitaForm(r,i,'cbind','receitas.',true)).join('')+'<div><button class="btn sm" type="button" data-act="addreceita">Adicionar receita</button></div>';
 }
