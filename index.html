@@ -2603,18 +2603,18 @@ function dlOpen(k){
   el._reset();
 }
 /* ===== Fornecedores: comparativo de lentes entre distribuidores (dados em /fornecedores.json, vindos da planilha) ===== */
-const FN={dados:null,err:'',carregando:false,f:{t:'',f:'',i:'',ma:'',tr:'',d:'',q:''},ord:'preco',lim:40};
+const FN={dados:null,err:'',carregando:false,f:{t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''},ord:'preco',lim:40};
 async function fnCarregar(){if(FN.carregando||FN.dados)return;FN.carregando=true;try{const r=await fetch('/fornecedores.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);FN.dados=await r.json()}catch(e){FN.err='Não consegui carregar a tabela de fornecedores ('+e.message+').'}FN.carregando=false;if(ui.tab==='fornecedores')render()}
-const FN_CAMPOS=[['t','Tipo de lente'],['f','Formato'],['i','Índice'],['ma','Material'],['tr','Tratamento'],['d','Distribuidor']];
+const FN_CAMPOS=[['t','Tipo de lente'],['f','Formato'],['l','Linha (marca ou genérica)'],['m','Modelo (marca)'],['i','Índice'],['ma','Material'],['tr','Tratamento'],['d','Distribuidor']];
 function fnBate(x,ign){const f=FN.f;for(const [k] of FN_CAMPOS){if(k===ign)continue;if(f[k]&&String(x[k])!==f[k])return false}
   if(f.q&&ign!=='q'){const q=f.q.toLowerCase();if(!(x.n+' '+x.m+' '+x.tr+' '+x.d).toLowerCase().includes(q))return false}return true}
-function fnOpcoes(k){const v={};FN.dados.lentes.forEach(x=>{if(fnBate(x,k))v[x[k]]=(v[x[k]]||0)+1});
+function fnOpcoes(k){const v={};FN.dados.lentes.forEach(x=>{if(fnBate(x,k)&&x[k]!=='')v[x[k]]=(v[x[k]]||0)+1});
   const ord=k==='i'?(a,b)=>(a==='Não informado')-(b==='Não informado')||a.localeCompare(b):(a,b)=>a.localeCompare(b,'pt');
   return Object.keys(v).sort(ord).map(o=>[o,v[o]])}
 function fnSel(k,lab){const cur=FN.f[k];const ops=fnOpcoes(k);
   return '<div class="field"><span>'+lab+'</span><select data-fn="'+k+'"><option value="">Todos</option>'+ops.map(([o,n])=>'<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+esc(o)+' ('+n+')</option>').join('')+(cur&&!ops.some(o=>o[0]===cur)?'<option value="'+esc(cur)+'" selected>'+esc(cur)+' (0)</option>':'')+'</select></div>'}
 const fnChave=x=>[x.t,x.f,x.l,x.m,x.i,x.ma,x.tr].join('|');
-function fnTitulo(x){return x.t+' · '+x.tr+(x.m?' · '+x.m:'')}
+function fnTitulo(x){return x.t+' · '+x.tr+(x.m?' · '+x.m:' · genérica')}
 function fnSub(x){return x.f+' · índice '+x.i+' · '+x.ma}
 const fnBrl=v=>typeof v==='number'?brl(Math.round(v*100)):esc(String(v||'-'));
 function fnAvisos(x){const a=[];if(x.pr)a.push('Dado presumido: '+x.pr);if(/2025/.test(x.dt))a.push('Tabela de '+x.dt+': confirme o preço');if(/queima|promo/i.test(x.o))a.push(x.o);return a}
@@ -2644,6 +2644,7 @@ function viewFornecedores(){
   const D=FN.dados.datas||{};
   const extras='<details style="margin-top:16px"><summary>Data da tabela de cada distribuidor</summary><div class="bi-tbw" style="max-height:none"><table><tbody>'+Object.keys(D).map(k=>'<tr><td><b>'+esc(k)+'</b></td><td>'+esc(D[k])+'</td></tr>').join('')+'</tbody></table></div></details>'+
     '<details style="margin-top:10px"><summary>Outros itens (serviços de laboratório e produtos fora da comparação)</summary><div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Distribuidor</th><th>Item</th><th>Preço</th><th>Observação</th></tr></thead><tbody>'+FN.dados.outros.map(o=>'<tr><td>'+esc(o.d)+'</td><td>'+esc(o.n)+'</td><td>'+fnBrl(o.p)+'</td><td>'+esc(o.o||'-')+'</td></tr>').join('')+'</tbody></table></div></details>'+
+    ((FN.dados.notas||[]).length?'<details style="margin-top:10px"><summary>Como ler os preços e premissas da planilha</summary><div class="card" style="gap:8px;margin-top:8px">'+FN.dados.notas.map(n=>'<p style="margin:0">'+(n[1]?'<b>'+esc(n[1])+':</b> ':'• ')+esc(n[2])+'</p>').join('')+'</div></details>':'')+
     '<p class="sub" style="margin-top:12px">Preços por par de lentes, da faixa de grau mais simples. Compare só lentes do mesmo formato: acabada, bloco e digital têm custos diferentes.</p>';
   return pageHead('Fornecedores','Escolha a lente e veja o distribuidor mais barato')+rec+filtros+(lista||'<div class="card"><p class="sub" style="margin:0">Nenhuma lente com esses filtros. Tire algum filtro.</p></div>')+mais+extras;
 }
@@ -4400,7 +4401,7 @@ async wadisparo(){
   DSP.nums='';DSP.texto='';document.getElementById('dsp-arq').value='';
   WA.fila=null;DSPL.rows=null;render();
 }});
-Object.assign(A,{fnlimpar(){FN.f={t:'',f:'',i:'',ma:'',tr:'',d:'',q:''};FN.lim=40;render()},fnmais(){FN.lim+=40;render()}});
+Object.assign(A,{fnlimpar(){FN.f={t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''};FN.lim=40;render()},fnmais(){FN.lim+=40;render()}});
 function viewWa(){
   waGarante();const f=premFuWa();
   return pageHead('WhatsApp Automático','Mensagens que saem sozinhas pelo WhatsApp da ótica, de um programa no computador da loja')+premWaAjustes()+disparoHtml()+'<div class="panel" style="margin-top:16px"><div class="sh" style="margin-top:0"><h2>Fila de mensagens</h2><span class="sub num">'+(f?f.n:0)+'</span></div>'+(f?f.html:'')+'</div>';
