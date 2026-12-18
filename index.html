@@ -2605,7 +2605,7 @@ function dlOpen(k){
   el._reset();
 }
 /* ===== Fornecedores: comparativo de lentes entre distribuidores (dados em /fornecedores.json, vindos da planilha) ===== */
-const FN={arm:'normal',dados:null,err:'',carregando:false,f:{t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''},ord:'preco',lim:40};
+const FN={cat:'todas',arm:'normal',dados:null,err:'',carregando:false,f:{t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''},ord:'preco',lim:40};
 async function fnCarregar(){if(FN.carregando||FN.dados)return;FN.carregando=true;try{const r=await fetch('/fornecedores.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);FN.dados=await r.json()}catch(e){FN.err='Não consegui carregar a tabela de fornecedores ('+e.message+').'}FN.carregando=false;if(ui.tab==='fornecedores')render();if(ui.draft&&typeof renderItems==='function'&&document.getElementById('items')){renderItems();updateVenda()}}
 // Laboratório: custo do serviço para a lente (surfaçagem quando é bloco, montagem sempre; armação normal ou parafusada)
 function fnLabTxt(lb){if(!lb)return '';return lb.j?'Surfaçagem e montagem juntas: '+fnBrl(lb.j):(lb.s?'Surfaçagem: '+fnBrl(lb.s)+' · ':'')+'Montagem: '+fnBrl(lb.m)}
@@ -2617,7 +2617,7 @@ function fnLabs(tipo,formato,arm){const S0=(FN.dados&&FN.dados.labs)||[];const t
     if(op.length)out.push(op.sort((p,q)=>p.p-q.p)[0])});
   return out.sort((p,q)=>p.p-q.p)}
 const FN_CAMPOS=[['t','Tipo de lente'],['f','Formato'],['l','Linha (marca ou genérica)'],['m','Modelo (marca)'],['i','Índice'],['ma','Material'],['tr','Tratamento'],['d','Distribuidor']];
-function fnBate(x,ign){const f=FN.f;for(const [k] of FN_CAMPOS){if(k===ign)continue;if(f[k]&&String(x[k])!==f[k])return false}
+function fnBate(x,ign){if(!fnNaCat(x,FN.cat))return false;const f=FN.f;for(const [k] of FN_CAMPOS){if(k===ign)continue;if(f[k]&&String(x[k])!==f[k])return false}
   if(f.q&&ign!=='q'){const q=f.q.toLowerCase();if(!(x.n+' '+x.m+' '+x.tr+' '+x.d).toLowerCase().includes(q))return false}return true}
 function fnOpcoes(k){const v={};FN.dados.lentes.forEach(x=>{if(fnBate(x,k)&&x[k]!=='')v[x[k]]=(v[x[k]]||0)+1});
   const ord=k==='i'?(a,b)=>(a==='Não informado')-(b==='Não informado')||a.localeCompare(b):(a,b)=>a.localeCompare(b,'pt');
@@ -2646,6 +2646,7 @@ function viewFornecedores(){
       (b.o?'<span class="sub" style="margin:0">Observação: '+esc(b.o)+'</span>':'')+(av.length?'<span class="chip warn" style="align-self:flex-start;white-space:normal">'+esc(av.join(' · '))+'</span>':'')+'</div>'}
   const filtros='<div class="card" style="gap:10px;margin-bottom:14px"><b>Qual lente você quer?</b><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">'+FN_CAMPOS.map(([k,l])=>fnSel(k,l)).join('')+
     '<div class="field"><span>Buscar marca ou produto</span><input type="search" id="fn-q" value="'+esc(FN.f.q)+'" placeholder="Ex.: Kodak, Transitions, Orgaline"></div>'+
+    '<div class="field"><span>Categoria</span><select data-fncat="1">'+Object.entries(FN_CATS).map(([v,l])=>'<option value="'+v+'"'+(FN.cat===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'+
     '<div class="field"><span>Armação (laboratório)</span><select data-fnarm="1"><option value="normal"'+(FN.arm==='normal'?' selected':'')+'>Normal (aro fechado ou nylon)</option><option value="paraf"'+(FN.arm==='paraf'?' selected':'')+'>Parafusada</option></select></div>'+
     '<div class="field"><span>Ordenar</span><select data-fnord="1"><option value="preco"'+(FN.ord==='preco'?' selected':'')+'>Mais barata primeiro</option><option value="opcoes"'+(FN.ord==='opcoes'?' selected':'')+'>Mais distribuidores primeiro</option><option value="tipo"'+(FN.ord==='tipo'?' selected':'')+'>Por tipo</option></select></div></div>'+
     '<div class="foot-row"><span class="sub" style="margin:0">'+plural(grupos.length,'lente','lentes')+' · '+plural(L.length,'preço','preços')+'</span>'+(filtrou?'<button class="btn sm" data-act="fnlimpar">Limpar filtros</button>':'')+'</div></div>';
@@ -2653,7 +2654,7 @@ function viewFornecedores(){
     return '<div class="card" style="gap:6px;margin-bottom:10px"><div class="sale-top"><div><b>'+esc(fnTitulo(x))+'</b><div class="sub" style="margin:2px 0 0">'+esc(fnSub(x))+'</div></div><div style="text-align:right"><b>'+fnBrl(min)+'</b><div class="sub" style="margin:2px 0 0">'+plural(ds,'distribuidor','distribuidores')+'</div></div></div>'+
     (lb?'<div class="sub" style="margin:0">Laboratório <b>'+esc(lb.lab)+'</b>: '+fnLabTxt(lb)+'</div><div class="sub" style="margin:0">'+(labs.length>1?'Outros laboratórios: '+labs.slice(1).map(o=>esc(o.lab)+' '+fnBrl(o.p)).join(', ')+' · ':'')+'Custo total a partir de <b>'+fnBrl(min+lb.p)+'</b> (lente '+fnBrl(min)+' + laboratório '+fnBrl(lb.p)+')</div>':'<div class="sub" style="margin:0">Sem laboratório cadastrado para este serviço'+(FN.arm==='paraf'?' (parafusada)':'')+'.</div>')+
     '<div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Distribuidor</th><th>Produto</th><th>Lente (par)</th><th>Surfaçagem</th><th>Montagem</th><th>Total</th><th>Máx.</th><th>Observação</th></tr></thead><tbody>'+
-    a.map(y=>'<tr'+(y.p===min?' style="background:var(--ok-bg)"':'')+'><td>'+esc(y.d)+(y.p===min?' <span class="chip ok">Mais barata</span>':'')+'<div class="sub" style="margin:0">'+esc(y.dt)+'</div></td><td>'+esc(y.n)+(y.pr?'<div class="sub" style="margin:0">⚠ '+esc(y.pr)+'</div>':'')+'</td><td><b>'+fnBrl(y.p)+'</b>'+(y.p>min?'<div class="sub" style="margin:0">+'+fnBrl(y.p-min)+'</div>':'')+'</td><td>'+(lb?(lb.j?'juntas':lb.s?fnBrl(lb.s):'-'):'-')+'</td><td>'+(lb?(lb.j?fnBrl(lb.j):fnBrl(lb.m)):'-')+'</td><td><b>'+(lb?fnBrl(y.p+lb.p):'-')+'</b></td><td>'+(y.px?fnBrl(y.px):'-')+'</td><td>'+esc(y.o||'-')+'</td></tr>').join('')+'</tbody></table></div></div>'}).join('');
+    a.map(y=>'<tr'+(y.p===min?' style="background:var(--ok-bg)"':'')+'><td>'+esc(y.d)+(y.p===min?' <span class="chip ok">Mais barata</span>':'')+'<div class="sub" style="margin:0">'+esc(y.dt)+'</div></td><td>'+esc(y.n)+(y.pr?'<div class="sub" style="margin:0">⚠ '+esc(y.pr)+'</div>':'')+'</td><td><b>'+fnBrl(y.p)+'</b>'+(y.p>min?'<div class="sub" style="margin:0">+'+fnBrl(y.p-min)+'</div>':'')+'</td><td>'+(y.mi?'-':lb?(lb.j?'juntas':lb.s?fnBrl(lb.s):'-'):'-')+'</td><td>'+(y.mi?'inclusa':lb?(lb.j?fnBrl(lb.j):fnBrl(lb.m)):'-')+'</td><td><b>'+(y.mi?fnBrl(y.p):lb?fnBrl(y.p+lb.p):'-')+'</b></td><td>'+(y.px?fnBrl(y.px):'-')+'</td><td>'+esc(y.o||'-')+'</td></tr>').join('')+'</tbody></table></div></div>'}).join('');
   const mais=grupos.length>FN.lim?'<button class="btn" data-act="fnmais">Mostrar mais '+Math.min(40,grupos.length-FN.lim)+'</button>':'';
   const D=FN.dados.datas||{};
   const extras='<details style="margin-top:16px" open><summary>Laboratórios (serviço por par)</summary><div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Laboratório</th><th>Serviço</th><th>Preço</th></tr></thead><tbody>'+(FN.dados.labs||[]).map(o=>'<tr><td>'+esc(o.lab)+'</td><td>'+esc(o.n)+'</td><td>'+fnBrl(o.p)+'</td></tr>').join('')+'</tbody></table></div><p class="sub">Lente surfaçada (bloco) soma surfaçagem e montagem. Lente pronta (acabada ou digital) leva só a montagem.</p></details>'+
@@ -2663,21 +2664,29 @@ function viewFornecedores(){
     '<p class="sub" style="margin-top:12px">Preços por par de lentes, da faixa de grau mais simples. Compare só lentes do mesmo formato: acabada, bloco e digital têm custos diferentes.</p>';
   return pageHead('Fornecedores','Escolha a lente e veja o distribuidor mais barato')+rec+filtros+(lista||'<div class="card"><p class="sub" style="margin:0">Nenhuma lente com esses filtros. Tire algum filtro.</p></div>')+mais+extras;
 }
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.fn!==undefined){FN.f[t.dataset.fn]=t.value;FN.lim=40;render()}else if(t.dataset&&t.dataset.fnord){FN.ord=t.value;render()}else if(t.dataset&&t.dataset.fnarm){FN.arm=t.value;render()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.fn!==undefined){FN.f[t.dataset.fn]=t.value;FN.lim=40;render()}else if(t.dataset&&t.dataset.fnord){FN.ord=t.value;render()}else if(t.dataset&&t.dataset.fnarm){FN.arm=t.value;render()}else if(t.dataset&&t.dataset.fncat){FN.cat=t.value;FN.lim=40;render()}});
 let fnQT=0;document.addEventListener('input',e=>{const t=e.target;if(t.id!=='fn-q')return;clearTimeout(fnQT);fnQT=setTimeout(()=>{FN.f.q=t.value.trim();FN.lim=40;render();const n=document.getElementById('fn-q');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350)});
 // ===== Custo do fornecedor na venda: adivinha a lente pelo nome, deixa ajustar e mostra o mais barato + laboratório
 function fnGuess(nome,tp){const n=(String(nome||'')+' '+String(tp||'')).toUpperCase();
   const t=/BIFOC/.test(n)?'Bifocal':/MULT/.test(n)?'Multifocal':'Visão simples';
-  const f=/SEMI/.test(n)?'Bloco (surfaçada)':/DIGITAL|FREE/.test(n)?'Digital free form':t==='Visão simples'?'Acabada (lente pronta)':'Bloco (surfaçada)';
+  const cat=fnCatNome(n);const f=cat==='semi'?'Bloco (surfaçada)':cat==='digital'?'Digital free form':t==='Visão simples'?'Acabada (lente pronta)':'Bloco (surfaçada)';
   const im=n.match(/1[.,](49|50|56|59|61|67|74)/);const i=im?'1.'+im[1]:(/POLI|POLY|POLIC/.test(n)?'1.59':'1.56');
   const foto=/FOTO/.test(n),blue=/BLUE|AZUL/.test(n),ar=/(^|[^A-Z])AR([^A-Z]|$)|ANTIRR/.test(n);
   const tr=/TRANSIT/.test(n)?'Transitions G8':foto&&blue?'Foto + Blue':foto&&ar?'Foto + AR':foto?'Fotossensível':blue?'Filtro azul (Blue)':ar?'Antirreflexo (AR)':'Incolor (sem tratamento)';
-  return {t:t,f:f,i:i,tr:tr,a:'normal'}}
+  return {t:t,f:f,i:i,tr:tr,a:'normal',cat:cat}}
+// Categorias da loja: de onde comprar cada tipo de lente
+const FN_CATS={popular:'Popular',semi:'Semi digital',digital:'Digital',todas:'Todos os fornecedores'};
+function fnNaCat(x,c){if(!c||c==='todas')return true;
+  if(c==='popular')return ['CAH','OptiPrime','Só Óculos Imperatriz','Vangold'].includes(x.d);
+  if(c==='semi')return ['RC','PH','Perego','Haytek'].includes(x.d)||/Espace|Kodak/i.test(x.m||'');
+  if(c==='digital')return x.f==='Digital free form'||x.d==='Starvion';return true}
+function fnCatNome(nome){const n=String(nome||'').toUpperCase();return /SEMI/.test(n)?'semi':/DIGITAL|FREE ?FORM/.test(n)?'digital':/POL[UI]LAR|POPULAR/.test(n)?'popular':'todas'}
 const FNV_K=['t','f','i','tr'];
-function fnvOpts(fx,k){const ix=FNV_K.indexOf(k);const v={};FN.dados.lentes.forEach(x=>{for(let j=0;j<ix;j++)if(x[FNV_K[j]]!==fx[FNV_K[j]])return;v[x[k]]=1});return Object.keys(v).sort((a,b)=>a.localeCompare(b,'pt'))}
+const fnvBase=fx=>FN.dados.lentes.filter(x=>fnNaCat(x,fx.cat));
+function fnvOpts(fx,k){const ix=FNV_K.indexOf(k);const v={};fnvBase(fx).forEach(x=>{for(let j=0;j<ix;j++)if(x[FNV_K[j]]!==fx[FNV_K[j]])return;v[x[k]]=1});return Object.keys(v).sort((a,b)=>a.localeCompare(b,'pt'))}
 function fnvNorm(fx){FNV_K.forEach(k=>{const o=fnvOpts(fx,k);if(!o.includes(fx[k]))fx[k]=(k==='i'&&o.includes('1.56'))?'1.56':(o[0]||'')});return fx}
-function fnvMelhor(fx){const r=FN.dados.lentes.filter(x=>FNV_K.every(k=>x[k]===fx[k])).sort((p,q)=>p.p-q.p);if(!r.length)return null;const b=r[0],lb=fnLabs(fx.t,fx.f,fx.a)[0];const c=v=>Math.round(v*100);
-  return {d:b.d,n:b.n,p:c(b.p),dt:b.dt,lab:lb?lb.lab:'',labn:lb?lb.n:'',labp:lb?c(lb.p):0,labs:lb?c(lb.s):0,labm:lb?c(lb.m):0,labj:lb?c(lb.j):0,custo:c(b.p)+(lb?c(lb.p):0),seg:r.find(x=>x.d!==b.d)?{d:r.find(x=>x.d!==b.d).d,p:c(r.find(x=>x.d!==b.d).p)}:null,fx:Object.assign({},fx)}}
+function fnvMelhor(fx){const r=fnvBase(fx).filter(x=>FNV_K.every(k=>x[k]===fx[k])).sort((p,q)=>p.p-q.p);if(!r.length)return null;const b=r[0],lb=b.mi?{lab:b.d,n:'Montagem inclusa no preço da lente',p:0,s:0,m:0,j:0}:fnLabs(fx.t,fx.f,fx.a)[0];const c=v=>Math.round(v*100);
+  return {d:b.d,n:b.n,p:c(b.p),dt:b.dt,lab:lb?lb.lab:'',labn:lb?lb.n:'',labp:lb?c(lb.p):0,labs:lb?c(lb.s):0,labm:lb?c(lb.m):0,labj:lb?c(lb.j):0,inclusa:!!b.mi,custo:c(b.p)+(lb?c(lb.p):0),seg:r.find(x=>x.d!==b.d)?{d:r.find(x=>x.d!==b.d).d,p:c(r.find(x=>x.d!==b.d).p)}:null,fx:Object.assign({},fx)}}
 function fnVendaHtml(it,i){
   if(!FN.dados){fnCarregar();return '<p class="sub" style="margin:6px 0 0">'+(FN.err?esc(FN.err):'Carregando custo dos fornecedores…')+'</p>'}
   if(!it.nome){it.forn=null;return ''}
@@ -2685,9 +2694,9 @@ function fnVendaHtml(it,i){
   const sel=(k,lab,ops)=>'<label class="field" style="min-width:0"><span>'+lab+'</span><select data-fnv="'+i+'|'+k+'">'+ops.map(o=>{const v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(it.fx[k]===v?' selected':'')+'>'+esc(l)+'</option>'}).join('')+'</select></label>';
   const venda=parseMoney(it.valor)*Math.max(1,parseInt(it.qtd,10)||1),custo=m?m.custo*Math.max(1,parseInt(it.qtd,10)||1):0;
   return '<details class="fnv" open style="margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px"><summary style="cursor:pointer"><b>Custo no fornecedor</b>'+(m?' · '+brl(m.custo):'')+'</summary>'+
-    '<div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:6px">'+sel('t','Tipo',fnvOpts(it.fx,'t'))+sel('f','Formato',fnvOpts(it.fx,'f'))+sel('i','Índice',fnvOpts(it.fx,'i'))+sel('tr','Tratamento',fnvOpts(it.fx,'tr'))+sel('a','Armação',[['normal','Normal'],['paraf','Parafusada']])+'</div>'+
-    (m?'<div style="margin-top:6px;display:grid;gap:2px"><span>Mais barato: <b>'+esc(m.d)+'</b> · '+esc(m.n)+' · '+brl(m.p)+'</span>'+(m.seg?'<span class="meta">Segunda opção: '+esc(m.seg.d)+' · '+brl(m.seg.p)+'</span>':'')+
-      (m.lab?'<span>Laboratório: <b>'+esc(m.lab)+'</b> · '+(m.labj?'Surfaçagem e montagem juntas: '+brl(m.labj):(m.labs?'Surfaçagem: '+brl(m.labs)+' · ':'')+'Montagem: '+brl(m.labm))+'</span>':'<span class="meta">Nenhum laboratório cadastrado faz esse serviço.</span>')+
+    '<div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:6px">'+sel('cat','Categoria',Object.entries(FN_CATS))+sel('t','Tipo',fnvOpts(it.fx,'t'))+sel('f','Formato',fnvOpts(it.fx,'f'))+sel('i','Índice',fnvOpts(it.fx,'i'))+sel('tr','Tratamento',fnvOpts(it.fx,'tr'))+sel('a','Armação',[['normal','Normal'],['paraf','Parafusada']])+'</div>'+
+    (m?'<div style="margin-top:6px;display:grid;gap:2px"><span class="meta">Fornecedores de '+esc(FN_CATS[it.fx.cat||'todas'])+(it.fx.cat==='popular'?': CAH, OptiPrime, Só Óculos e Vangold':it.fx.cat==='semi'?': RC, PH, Perego, Haytek, Espace e Kodak':it.fx.cat==='digital'?': free form e Starvion':'')+'</span><span>Mais barato: <b>'+esc(m.d)+'</b> · '+esc(m.n)+' · '+brl(m.p)+'</span>'+(m.seg?'<span class="meta">Segunda opção: '+esc(m.seg.d)+' · '+brl(m.seg.p)+'</span>':'')+
+      (m.lab?'<span>Laboratório: <b>'+esc(m.lab)+'</b> · '+(m.inclusa?'Montagem inclusa no preço da lente (cilíndrico até 2,00)':m.labj?'Surfaçagem e montagem juntas: '+brl(m.labj):(m.labs?'Surfaçagem: '+brl(m.labs)+' · ':'')+'Montagem: '+brl(m.labm))+'</span>':'<span class="meta">Nenhum laboratório cadastrado faz esse serviço.</span>')+
       '<span>Preço de custo: lente '+brl(m.p)+' + laboratório '+brl(m.labp)+' = <b>'+brl(m.custo)+'</b>'+(venda>0?' · Lucro na lente: <b>'+brl(venda-custo)+'</b>':'')+'</span></div>':'<p class="sub" style="margin:6px 0 0">Sem preço na tabela para essa combinação. Ajuste os campos acima.</p>')+'</details>'}
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.fnv||!ui.draft)return;const [i,k]=t.dataset.fnv.split('|');const it=ui.draft.itens[+i];if(!it)return;it.fx=it.fx||fnGuess(it.nome);it.fx[k]=t.value;renderItems();updateVenda()});
 function viewLentes(){
