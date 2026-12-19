@@ -2907,7 +2907,7 @@ function sheetVenda(id){
   '<div class="sec"><h3>Enviar ao cliente</h3><div class="foot-row"><button class="btn'+(v.aguardando?'':' primary')+'" data-act="pdf" data-v="'+v.id+'">'+(v.aguardando?'Baixar orçamento em PDF':'Baixar PDF')+'</button>'+(resumoHref?(typeof waOn==='function'&&waOn()?'<button class="btn wa" data-act="waresumo" data-v="'+v.id+'">'+(v.aguardando?'Enviar orçamento no WhatsApp':'Enviar resumo no WhatsApp')+'</button>':'<a class="btn wa" target="_blank" rel="noopener" href="'+resumoHref+'">'+(v.aguardando?'Enviar orçamento no WhatsApp':'Resumo no WhatsApp')+'</a>'):'')+'</div>'+
   '<p class="sub">O WhatsApp abre com a mensagem pronta. Para mandar o PDF, baixe o arquivo e anexe na conversa.</p>'+
   ((c.whatsapp&&!c.bvEm&&S.clientes[v.clienteId])?'<div>'+bvBtn(c,'Mensagem de boas-vindas','btn sm')+'</div>':'')+'</div>';
-  const foot=(v.aguardando?'<button class="btn primary" data-act="pagarorc" data-v="'+v.id+'">Confirmar pagamento e virar venda</button>':'')+(v.aguardando?'':'<button class="btn" data-act="vdatas" data-v="'+v.id+'">Alterar datas (venda e pagamentos)</button>')+'<div class="foot-row"><button class="btn" data-act="editvenda" data-v="'+v.id+'">'+(v.aguardando?'Editar orçamento':'Editar venda')+'</button><button class="btn danger'+(ui.confirm===v.id?' armed':'')+'" data-act="delvenda" data-v="'+v.id+'">'+(ui.confirm===v.id?'Toque de novo para excluir':v.aguardando?'Excluir orçamento':'Excluir venda')+'</button></div>';
+  const foot=(v.aguardando?'<button class="btn primary" data-act="pagarorc" data-v="'+v.id+'">Confirmar pagamento e virar venda</button>':'')+(v.aguardando?'':'<button class="btn" data-act="vdatas" data-v="'+v.id+'">Alterar datas (venda e pagamentos)</button>')+(v.aguardando||v.exemplo?'':'<button class="btn'+(ui.confirm==='volta'+v.id?' danger armed':'')+'" data-act="voltarorc" data-v="'+v.id+'">'+(ui.confirm==='volta'+v.id?'Toque de novo: os pagamentos registrados serão desfeitos':'Voltar para orçamento')+'</button>')+'<div class="foot-row"><button class="btn" data-act="editvenda" data-v="'+v.id+'">'+(v.aguardando?'Editar orçamento':'Editar venda')+'</button><button class="btn danger'+(ui.confirm===v.id?' armed':'')+'" data-act="delvenda" data-v="'+v.id+'">'+(ui.confirm===v.id?'Toque de novo para excluir':v.aguardando?'Excluir orçamento':'Excluir venda')+'</button></div>';
   return sheetShell(v.aguardando?'Orçamento':'Venda',body,foot);
 }
 
@@ -3661,6 +3661,12 @@ const A={
     v.fuOrcEm=todayStr();persist('vendas',v.id);premLog('Follow-up do orçamento enviado',(c.nome||'')+' · '+brl(v.total));render();
   },
   pgdata(d){if(!ui.draft)return;ui.draft.pagarEm=addDays(todayStr(),+d.d||0);const i=$('[data-bind="pagarEm"]');if(i)i.value=ui.draft.pagarEm;document.querySelectorAll('.pgchips .chip').forEach(b=>b.classList.toggle('on',b.dataset.d===String(d.d)));updateVenda()},
+  voltarorc(d){const v=S.vendas[d.v];if(!v||v.aguardando)return;const k='volta'+v.id;if(ui.confirm!==k){ui.confirm=k;renderSheet();return}ui.confirm='';
+    const tot=v.total;v.aguardando=true;delete v.chegouEm;(v.parcelas||[]).forEach(p=>{p.pago=false;p.pagoEm=null;p.forma=null;delete p.recebido;delete p.jurosAtraso;delete p.multaAtraso});
+    persist('vendas',v.id);const c=S.clientes[v.clienteId];premLog('Venda voltou para orçamento',((c||{}).nome||'')+' · '+brl(tot));
+    try{sb.from('wa_fila').update({status:'cancelada',erro:'venda voltou para orçamento'}).eq('otica_id',OTICA.id).eq('tipo','venda').like('ref','vnd:'+v.id+':%').in('status',['aguardando','aprovar']).then(()=>{})}catch(e){}
+    let env=false;if(typeof waOn==='function'&&waOn()&&c&&c.whatsapp&&waModo('orcamento')!=='off')env=waEnq('orcamento',c,fillTpl(tpl('orcamento'),ctx(v,null,c)),'orc:'+v.id+':'+v.total+':volta:'+Date.now());
+    toast('Voltou para orçamento'+(env?' · mensagem de orçamento enviada ao cliente':''));refresh();ui.sheet={kind:'venda',id:v.id};renderSheet()},
   pagarorc(d,b){const v=S.vendas[d.v];if(!v||!v.aguardando)return;const ent=v.parcelas.find(p=>p.tipo==='entrada');
     if(!ent){A.confirmpag(d,b);return}
     ui.pg={modo:'total'};ui.sheet={kind:'pagorc',id:v.id};renderSheet()},
