@@ -2300,6 +2300,17 @@ document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.close
 document.addEventListener('focusout',biHide);
 document.addEventListener('scroll',biHide,true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="bip"]');if(b){ui.bip=b.dataset.p;ui.pnlBk='';ui.repFoco=null;document.body.style.overflow='';try{localStorage.setItem('bip',ui.bip)}catch(x){}render()}});
+// Contas a pagar: atenção no Painel e notificação no aparelho a partir de 3 dias antes do vencimento
+function contasProx(){const t=todayStr();return Object.values(finDoc().itens||{}).filter(x=>!x.pago&&x.venc&&x.venc<=addDays(t,3)&&x.venc>=addDays(t,-7)).sort((a,b)=>a.venc.localeCompare(b.venc))}
+function contaQuando(x){const d=diffDays(x.venc,todayStr());return d<0?'venceu há '+plural(-d,'dia','dias'):d===0?'vence hoje':d===1?'vence amanhã':'vence em '+d+' dias'}
+function contasNotificar(l){try{if(!l.length||!('Notification' in window)||Notification.permission!=='granted'||!navigator.serviceWorker)return;const k='contasNotif:'+todayStr()+':'+l.map(x=>x.id).join(',');if(localStorage.getItem(k))return;localStorage.setItem(k,'1');
+  navigator.serviceWorker.ready.then(r=>r.showNotification(l.length===1?'Conta a pagar: '+l[0].desc:plural(l.length,'conta a pagar','contas a pagar')+' nos próximos dias',{body:l.map(x=>x.desc+' '+contaQuando(x)+' ('+parseYmd(x.venc).toLocaleDateString('pt-BR')+')'+(x.valor?' · '+brl(x.valor):'')).join('\n'),tag:'contas-pagar',icon:'/icons/adm-icon-192.png',data:{url:'/'}})).catch(()=>{})}catch(e){}}
+function contasAviso(){const l=contasProx();if(!l.length)return '';setTimeout(()=>contasNotificar(l),300);
+  const atr=l.some(x=>x.venc<todayStr());const BELL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12l-1.5-2v-4a4.5 4.5 0 0 0-9 0v4zM10 20h4"/></svg>';
+  const pode=('Notification' in window)&&Notification.permission==='default';
+  return '<div class="alert '+(atr?'bad':'warn')+'" role="alert" style="cursor:default">'+BELL+'<div style="display:grid;gap:4px"><b>Atenção: '+plural(l.length,'conta a pagar vencendo','contas a pagar vencendo')+'</b>'+
+    l.map(x=>'<span>'+esc(x.desc)+' · '+contaQuando(x)+' ('+parseYmd(x.venc).toLocaleDateString('pt-BR')+')'+(x.valor?' · '+brl(x.valor):'')+'</span>').join('')+
+    '<div class="acts" style="margin-top:4px"><button class="btn sm" data-act="tab" data-t="financeiro">Ver no Financeiro</button>'+(pode?'<button class="btn sm" data-act="contasnotif">Ativar aviso no celular</button>':'')+'</div></div></div>'}
 function viewPainel(){
   const t=todayStr();const ps=allP();const vs=vendasOk();const mk=t.slice(0,7);
   const vHoje=vs.filter(v=>v.data===t).sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0));
@@ -2329,7 +2340,7 @@ function viewPainel(){
       '<div class="kpis" style="margin-bottom:16px"><div class="kpi lead"><small>Minhas vendas hoje</small><b>'+brl(sumT(mHoje))+'</b><span>'+plural(mHoje.length,'venda','vendas')+'</span></div><div class="kpi"><small>Minhas vendas no mês</small><b>'+brl(sumT(mMes))+'</b><span>'+plural(mMes.length,'venda','vendas')+'</span></div></div>'+
       '<div class="panel"><div class="sh"><h2>Minhas vendas de hoje</h2></div><div class="stack">'+(mHoje.length?mHoje.map(saleCard).join(''):none('Nenhuma venda sua registrada hoje.'))+'</div></div>';
   }
-  return pageHead('Painel',saudacao()+' · '+dia,'<div class="acts ph-r" style="align-items:center">'+eyeBtn()+'<button class="btn primary" data-act="novavenda">Nova venda</button></div>')+premPainelVend()+
+  return pageHead('Painel',saudacao()+' · '+dia,'<div class="acts ph-r" style="align-items:center">'+eyeBtn()+'<button class="btn primary" data-act="novavenda">Nova venda</button></div>')+premPainelVend()+(ROLE==='dono'?contasAviso():'')+
   (noSales?'<div class="empty" style="margin-bottom:18px">'+GLASSES+'<h3>Nenhuma venda registrada ainda</h3><p>Registre a primeira venda parcelada. Os números do dia e os vencimentos aparecem aqui.</p><div class="acts" style="justify-content:center"><button class="btn primary" data-act="novavenda">Nova venda</button><button class="btn" data-act="demo">Ver com exemplos</button></div></div>':'')+
   '<div class="kpis">'+
   '<div class="kpi lead"><small>Entrou hoje</small><b>'+cuS(sumV(recHoje))+'</b><span>'+plural(recHoje.length,'recebimento','recebimentos')+'</span></div>'+
@@ -4460,6 +4471,7 @@ async wadisparo(){
   DSP.nums='';DSP.texto='';document.getElementById('dsp-arq').value='';
   WA.fila=null;DSPL.rows=null;render();
 }});
+Object.assign(A,{async contasnotif(){try{const r=await Notification.requestPermission();toast(r==='granted'?'Aviso no celular ativado':'O navegador não liberou os avisos');render()}catch(e){toast('Este navegador não aceita avisos')}}});
 Object.assign(A,{fnlimpar(){FN.f={t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''};FN.lim=40;render()},fnmais(){FN.lim+=40;render()}});
 function viewWa(){
   waGarante();const f=premFuWa();
