@@ -4823,6 +4823,12 @@ function wcConvs(){
     c.tel=(ult&&ult.telefone)||(pe[0]&&pe[0].telefone)||'';c.ult=ult;c.quando=[ult&&ult.criado_em,...pe.map(p=>p.criado_em)].filter(Boolean).sort().pop()||'';c.nome=wcNome(c.k,c.nomeWa)||maskTel(c.tel.replace(/^55/,''));return c})
    .sort((a,b)=>b.quando.localeCompare(a.quando));
 }
+// ações rápidas na conversa: venda, exame e cadastro sem sair do WhatsApp
+function wcCli(k){return Object.values(S.clientes).find(x=>x&&x.whatsapp&&wcK(x.whatsapp)===k)||null}
+function wcAcoes(c){const cl=wcCli(c.k);const b=(act,txt,pri)=>'<button class="btn sm'+(pri?' primary':'')+'" data-act="'+act+'" data-k="'+esc(c.k)+'">'+txt+'</button>';
+  return '<div class="wc-acoes" style="display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);align-items:center">'+
+    (cl?'<span class="sub" style="margin:0 6px 0 0">Cliente: <b>'+esc(cl.nome)+'</b></span>':'<span class="sub" style="margin:0 6px 0 0">Ainda não é cliente</span>'+b('wccadcli','Cadastrar como cliente'))+
+    b('wcvenda','Nova venda',true)+(modOn('exames')?b('wcexame','Agendar exame de vista'):'')+'</div>'}
 function wcClientesOpc(){return Object.values(S.clientes).filter(c=>c&&c.nome).sort((a,b)=>a.nome.localeCompare(b.nome)).map(c=>({c,l:c.nome+(c.whatsapp?' · '+maskTel(c.whatsapp):'')}))}
 const wcNaoLidas=()=>(WC.msgs||[]).filter(m=>!m.de_mim&&!m.lido).length;
 function wcBadge(){if(!OTICA||!modOn('wachat'))return '';wcGarante();const n=wcNaoLidas();return n?'<i class="badge">'+(n>99?'99+':n)+'</i>':''}
@@ -4927,7 +4933,7 @@ function viewWaChat(){
     '<div class="foot-row"><button class="btn primary" data-act="wcnovook">Abrir conversa</button><button class="btn" data-act="wcnovox">Cancelar</button></div></div>':'';
   const lista='<div class="wc-side'+(c?' tem':'')+'"><div class="wc-busca"><input type="search" id="wc-q" placeholder="Buscar conversa" value="'+esc(WC.q)+'" aria-label="Buscar conversa"></div><div id="wc-list" class="wc-list">'+wcLista()+'</div></div>';
   const tel=c?c.tel:'';
-  const conversa=c?'<div class="wc-main"><div class="wc-top"><button class="btn sm ghost wc-volta" data-act="wcvoltar" aria-label="Voltar para a lista">&#8249;</button><div style="min-width:0"><b>'+esc(c.nome)+'</b><div class="sub" style="margin:0">'+esc(maskTel(tel.replace(/^55/,'')))+'</div></div><a class="btn sm ghost"'+WAT+' href="'+esc(waLink(tel,''))+'" style="margin-left:auto">Abrir no WhatsApp</a></div>'+
+  const conversa=c?'<div class="wc-main"><div class="wc-top"><button class="btn sm ghost wc-volta" data-act="wcvoltar" aria-label="Voltar para a lista">&#8249;</button><div style="min-width:0"><b>'+esc(c.nome)+'</b><div class="sub" style="margin:0">'+esc(maskTel(tel.replace(/^55/,'')))+'</div></div><a class="btn sm ghost"'+WAT+' href="'+esc(waLink(tel,''))+'" style="margin-left:auto">Abrir no WhatsApp</a></div>'+wcAcoes(c)+
     '<div id="wc-thread" class="wc-thread">'+wcMsgs()+'</div>'+
     '<div class="wc-env"><textarea id="wc-txt" rows="2" placeholder="Escreva a mensagem" aria-label="Mensagem">'+esc(WC.txt[c.k]||'')+'</textarea><button class="btn primary" data-act="wcenviar">Enviar</button></div></div>'
    :'<div class="wc-main wc-vazio"><p class="sub">Escolha uma conversa ao lado.</p></div>';
@@ -4942,6 +4948,10 @@ Object.assign(A,{
     if(WC.msgs&&!wcConvs().some(x=>x.k===WC.sel))WC.pend.push({id:'novo',telefone:tel,texto:'',status:'novo',criado_em:new Date().toISOString()});
     else if(!WC.msgs)WC.abrirTel=tel;
     ui.tab='wachat';render();setTimeout(wcRolar,0)},
+  wccadcli(d){const c=wcConvs().find(x=>x.k===d.k);if(!c)return;A.novocliente();if(ui.cdraft){ui.cdraft.nome=c.nomeWa||'';ui.cdraft.whatsapp=maskTel(String(c.tel).replace(/^55/,''));renderSheet()}},
+  wcvenda(d){const c=wcConvs().find(x=>x.k===d.k);if(!c)return;const cl=wcCli(d.k);if(cl){openNova(cl.id);return}openNova('__novo');if(ui.draft){ui.draft.clienteId='__novo';ui.draft.novo.nome=c.nomeWa||'';ui.draft.novo.whatsapp=maskTel(String(c.tel).replace(/^55/,''));renderSheet()}},
+  wcexame(d){const c=wcConvs().find(x=>x.k===d.k);if(!c)return;const cl=wcCli(d.k);if(cl){A.exagendarcli({c:cl.id});return}
+    ui.tab='exames';EX.sub='agenda';EX.form={id:'',nome:c.nomeWa||'',whatsapp:maskTel(String(c.tel).replace(/^55/,'')),data:addDays(todayStr(),1),hora:'09:00'};render();setTimeout(()=>{const f=document.querySelector('[data-exfm="data"]');if(f)f.scrollIntoView({behavior:'smooth',block:'center'})},120)},
   wcnovo(){WC.novo={busca:'',cliente_id:'',nome:'',tel:''};render();setTimeout(()=>{const i=document.getElementById('wc-ncli');if(i)i.focus()},0)},
   wcnovox(){WC.novo=null;render()},
   wcnovook(){const N=WC.novo||{};const t=String(N.tel||'').replace(/\D/g,'');if(t.replace(/^55/,'').length<10)return toast('Informe o WhatsApp com DDD');const tel=t.length<=11?'55'+t:t;const nome=String(N.nome||'').trim().replace(/\s+/g,' ').slice(0,80);
