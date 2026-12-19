@@ -1770,7 +1770,7 @@ function ctx(v,p,cli){
 
 /* ---------- utilidades de UI ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
-let raf=0;function scheduleRender(){cancelAnimationFrame(raf);raf=requestAnimationFrame(refresh)}
+let raf=0;function scheduleRender(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(ui.tab==='wachat'&&!ui.sheet&&document.getElementById('wc-thread')&&typeof wcPinta==='function'){wcPinta();return}refresh()})}
 function refresh(){render();if(auth==='ok'&&ui.sheet&&(ui.sheet.kind==='venda'||ui.sheet.kind==='cliente'))renderSheet()}
 const I=p=>'<svg viewBox="0 0 24 24">'+p+'</svg>';
 const ICON={
@@ -4856,10 +4856,24 @@ function wcSair(){if(WC.chan){try{sb.removeChannel(WC.chan)}catch(e){}}WC.chan=n
 /* atualiza a tela sem perder o que a pessoa está digitando */
 function wcPinta(){
   if(ui.tab!=='wachat'){if(!fieldsOn()&&!ui.sheet)render();return}
-  if(!fieldsOn()&&!ui.sheet){render();return}
   const l=document.getElementById('wc-list'),th=document.getElementById('wc-thread');
-  if(l)l.innerHTML=wcLista();if(th){const fim=th.scrollHeight-th.scrollTop-th.clientHeight<80;th.innerHTML=wcMsgs();if(fim)th.scrollTop=th.scrollHeight}
+  // a tela da conversa ainda não existe (ou mudou de layout): desenha tudo
+  if(!l&&!th){if(!fieldsOn()&&!ui.sheet)render();return}
+  // só troca o que mudou, sem perder a rolagem
+  if(l){const h=wcLista();if(l._h!==h){const top=l.scrollTop;if(l.innerHTML!==h)l.innerHTML=h;l._h=h;l.scrollTop=top}}
+  if(th){
+    const md=[...th.querySelectorAll('audio,video')];
+    // áudio ou vídeo tocando: espera terminar ou pausar para atualizar
+    if(md.some(a=>!a.paused&&!a.ended)){WC.adiado=true;return}
+    const h=wcMsgs();if(th._h===h)return;if(!th._h&&th.innerHTML===h){th._h=h;return}
+    const pos={};md.forEach(a=>{const k=a.getAttribute('src')||(a.querySelector('source')||{}).src||'';if(k&&a.currentTime>0&&!a.ended)pos[k]=a.currentTime});
+    const fim=th.scrollHeight-th.scrollTop-th.clientHeight<80,top=th.scrollTop;
+    th.innerHTML=h;th._h=h;
+    th.querySelectorAll('audio,video').forEach(a=>{const k=a.getAttribute('src')||(a.querySelector('source')||{}).src||'';if(pos[k]){const t=pos[k];const set=()=>{try{a.currentTime=t}catch(e){}};if(a.readyState>0)set();else a.addEventListener('loadedmetadata',set,{once:true})}});
+    th.scrollTop=fim?th.scrollHeight:top;
+  }
 }
+['pause','ended'].forEach(ev=>document.addEventListener(ev,e=>{if(WC.adiado&&e.target&&/^(AUDIO|VIDEO)$/.test(e.target.tagName)&&e.target.closest&&e.target.closest('#wc-thread')){WC.adiado=false;setTimeout(wcPinta,200)}},true));
 async function wcMarcarLidas(k){
   const c=wcConvs().find(x=>x.k===k);if(!c||!c.nao)return;const tels=Array.from(c.tels);
   (WC.msgs||[]).forEach(m=>{if(wcK(m.telefone)===k&&!m.de_mim)m.lido=true});
