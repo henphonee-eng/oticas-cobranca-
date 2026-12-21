@@ -2681,8 +2681,8 @@ let fnQT=0;document.addEventListener('input',e=>{const t=e.target;if(t.id!=='fn-
 function fnGuess(nome,tp){const n=(String(nome||'')+' '+String(tp||'')).toUpperCase();
   const t=/BIFOC/.test(n)?'Bifocal':/MULT/.test(n)?'Multifocal':'Visão simples';
   const cat=fnCatNome(n);const f=cat==='semi'?'Bloco (surfaçada)':cat==='digital'?'Digital free form':t==='Visão simples'?'Acabada (lente pronta)':'Bloco (surfaçada)';
-  const im=n.match(/1[.,](49|50|56|59|61|67|74)/);const i=im?'1.'+im[1]:(/POLI|POLY|POLIC/.test(n)?'1.59':'1.56');
-  const foto=/FOTO/.test(n),blue=/BLUE|AZUL/.test(n),ar=/(^|[^A-Z])AR([^A-Z]|$)|ANTIRR/.test(n);
+  const im=n.match(/1[.,](49|50|56|59|61|67|74)/);const i=im?'1.'+im[1]:(/POLI|POLY|POLIC/.test(n)?'1.59':/E?SPACE|ORMA|AC+LIMAT/.test(n)?'1.50':'1.56');
+  const foto=/FOTO|AC+LIMAT|TRANSIT/.test(n),blue=/BLUE|AZUL/.test(n),ar=/(^|[^A-Z])AR([^A-Z]|$)|ANTIRR/.test(n);
   const tr=/TRANSIT/.test(n)?'Transitions G8':foto&&blue?'Foto + Blue':foto&&ar?'Foto + AR':foto?'Fotossensível':blue?'Filtro azul (Blue)':ar?'Antirreflexo (AR)':'Incolor (sem tratamento)';
   return {t:t,f:f,i:i,tr:tr,a:'normal',cat:cat}}
 // Categorias da loja: de onde comprar cada tipo de lente
@@ -2691,7 +2691,7 @@ function fnNaCat(x,c){if(!c||c==='todas')return true;
   if(c==='popular')return ['Cahlentes','OptiPrime','Só Óculos Imperatriz','Vangold'].includes(x.d);
   if(c==='semi')return ['RC','PH','Perego','Haytek'].includes(x.d)||/Espace|Kodak/i.test(x.m||'');
   if(c==='digital')return x.f==='Digital free form'||x.d==='StarVison';return true}
-function fnCatNome(nome){const n=String(nome||'').toUpperCase();return /SEMI/.test(n)?'semi':/DIGITAL|FREE ?FORM/.test(n)?'digital':/POL[UI]LAR|POPULAR/.test(n)?'popular':'todas'}
+function fnCatNome(nome){const n=String(nome||'').toUpperCase();return /SEMI|E?SPACE|KODAK/.test(n)?'semi':/DIGITAL|FREE ?FORM/.test(n)?'digital':/POL[UI]LAR|POPULAR/.test(n)?'popular':'todas'}
 const FNV_K=['t','f','i','tr'];
 const fnvBase=fx=>FN.dados.lentes.filter(x=>fnNaCat(x,fx.cat));
 function fnvOpts(fx,k){const ix=FNV_K.indexOf(k);const v={};fnvBase(fx).forEach(x=>{for(let j=0;j<ix;j++)if(x[FNV_K[j]]!==fx[FNV_K[j]])return;v[x[k]]=1});return Object.keys(v).sort((a,b)=>a.localeCompare(b,'pt'))}
