@@ -1489,9 +1489,10 @@ const DEFAULT_TPL={
   orc_valor:'Olá, {cliente}! 👋 Aqui é da {otica}.\n\nPassando para lembrar do seu orçamento: 📝\n\n{itens}\n\n{valores}\n\n📅 Combinamos o pagamento para {data_pagamento}. Assim que você vier, já damos andamento ao seu óculos. Qualquer dúvida, é só responder por aqui! 😊',
   orc_followup:'Olá, {cliente}! 👋 Aqui é da {otica}.\n\nPassando para lembrar do seu orçamento: 📝\n\n{itens}\n\n{valores}\n\nEstamos aguardando você para darmos prosseguimento e enviarmos o seu óculos para o laboratório. 👓 Quer combinar um dia para vir? É só responder por aqui! 😊',
   cortesia:'Olá, {cliente}! 💙 Aqui é da {otica}.\n\nMuito obrigado pela parceria! É uma alegria ter você com a gente. 🤝✨\n\nEsperamos que você aproveite muito os seus óculos e que essa parceria seja duradoura e cheia de sucesso para nós dois. 🕶️🙏\n\nConte sempre com a {otica}!',
+  cortesia_chegou:'Olá, {cliente}! 🎉 Aqui é da {otica}.\n\nOs seus óculos da nossa parceria chegaram! 🕶️✨ Já estão prontos esperando por você aqui na loja. 🏬\n\nMal podemos esperar para ver você usando e mostrando por aí. Obrigado mais uma vez por estar com a gente! 💙🤝',
   orc_lembrete:'Olá, {cliente}! 😊 Aqui é da {otica}.\n\nSó passando para lembrar que amanhã ({data_pagamento}) estamos aguardando a sua vinda para darmos prosseguimento ao seu óculos e enviarmos para o laboratório. 👓\n\nAté amanhã! 🙏'
 };
-const TPL_LABEL={cortesia:'Cortesia (parceria com influencer ou parceiro)',chegou:'Aviso: seu óculos chegou',cadastro:'Boas-vindas ao cadastrar',cadastro_antigo:'Boas-vindas para quem já era cliente da ótica',venda:'Resumo da venda',orcamento:'Orçamento (aguardando pagamento)',lembrete:'Lembrete de vencimento',atraso:'Parcela em atraso',recibo:'Recibo de pagamento',aniversario:'Feliz aniversário',revisao:'Revisão do grau (1 ano depois)',entrega:'Agradecimento pela compra (ao entregar)',orc_followup:'Orçamento: follow-up (botão Enviar follow-up)',orc_valor:'Orçamento: valor, 3 dias antes da data do pagamento',orc_lembrete:'Orçamento: lembrete, 1 dia antes da data do pagamento'};
+const TPL_LABEL={cortesia_chegou:'Cortesia: aviso de que o óculos do parceiro chegou',cortesia:'Cortesia (parceria com influencer ou parceiro)',chegou:'Aviso: seu óculos chegou',cadastro:'Boas-vindas ao cadastrar',cadastro_antigo:'Boas-vindas para quem já era cliente da ótica',venda:'Resumo da venda',orcamento:'Orçamento (aguardando pagamento)',lembrete:'Lembrete de vencimento',atraso:'Parcela em atraso',recibo:'Recibo de pagamento',aniversario:'Feliz aniversário',revisao:'Revisão do grau (1 ano depois)',entrega:'Agradecimento pela compra (ao entregar)',orc_followup:'Orçamento: follow-up (botão Enviar follow-up)',orc_valor:'Orçamento: valor, 3 dias antes da data do pagamento',orc_lembrete:'Orçamento: lembrete, 1 dia antes da data do pagamento'};
 const S={clientes:{},vendas:{},lentes:{},config:{}};
 const ui={tab:'painel',month:todayStr().slice(0,7),sel:todayStr(),vFilter:'todas',vPer:'todas',vQuery:'',cQuery:'',cFilter:'todos',lQuery:'',lTipo:'',cx:'hoje',cxFrom:'',cxTo:'',sheet:null,draft:null,cdraft:null,confirm:''};
 let ready=false,loadFail=false,syncState='load';
@@ -2798,7 +2799,7 @@ const entAtras=()=>{const t=todayStr();return entPend().filter(v=>v.entregaPrev<
 function entRow(v,feito){
   const c=S.clientes[v.clienteId]||{nome:'Cliente removido',whatsapp:''};const t=todayStr();
   const href=c.whatsapp?esc(waLink(c.whatsapp,fillTpl(tpl('entrega'),ctx(v,null,c)))):'';
-  const hrefC=c.whatsapp?esc(waLink(c.whatsapp,fillTpl(tpl('chegou'),ctx(v,null,c)))):'';
+  const hrefC=c.whatsapp?esc(waLink(c.whatsapp,fillTpl(tpl(v.cortesia?'cortesia_chegou':'chegou'),ctx(v,null,c)))):'';
   let chip;
   if(feito)chip='<span class="chip ok">Entregue em '+fmtShort(v.entregueEm)+'</span>'+(v.agradEm?'<span class="chip acc">Agradecimento enviado</span>':'<span class="chip warn">Agradecimento pendente</span>');
   else if(v.entregaPrev<t)chip='<span class="chip bad">Atrasada '+plural(diffDays(t,v.entregaPrev),'dia','dias')+'</span>';
@@ -2881,7 +2882,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dat
   if(t.value)v.entregaPrev=t.value;else delete v.entregaPrev;persist('vendas',v.id);setTimeout(refresh,60);toast(t.value?'Data de entrega salva':'Data de entrega removida')});
 function entregaSec(v,c){
   const href=c.whatsapp?esc(waLink(c.whatsapp,fillTpl(tpl('entrega'),ctx(v,null,c)))):'';
-  const hrefC=c.whatsapp?esc(waLink(c.whatsapp,fillTpl(tpl('chegou'),ctx(v,null,c)))):'';
+  const hrefC=c.whatsapp?esc(waLink(c.whatsapp,fillTpl(tpl(v.cortesia?'cortesia_chegou':'chegou'),ctx(v,null,c)))):'';
   const wc=hrefC?'<a class="btn wa"'+WAT+' data-contact="cheg" data-v="'+v.id+'" href="'+hrefC+'">'+(v.chegouEm?'Avisar de novo que chegou':'Avisar que o óculos chegou')+'</a>':'';
   const wa=(txt)=>href?'<a class="btn wa"'+WAT+' data-contact="ent" data-v="'+v.id+'" href="'+href+'">'+txt+'</a>':'';
   if(v.entregueEm)return '<div class="sec"><h3>Entrega do produto</h3><div class="chips"><span class="chip ok">Entregue em '+fmtDate(v.entregueEm)+'</span>'+(v.agradEm?'<span class="chip acc">Agradecimento enviado em '+fmtShort(v.agradEm)+'</span>':'')+'</div><div class="foot-row">'+wa(v.agradEm?'Enviar agradecimento de novo':'Agradecer no WhatsApp')+'<button class="btn" data-act="desentregar" data-v="'+v.id+'">Desfazer entrega</button></div></div>';
@@ -4518,7 +4519,7 @@ Object.assign(A,{
   wabv(d){const c=S.clientes[d.c];if(!c||!c.whatsapp)return toast('Cliente sem WhatsApp');const t=todayStr();
     if(waEnq('boasvindas',c,fillTpl(bvTpl(c),ctx(null,null,c)),'bv:'+c.id)){c.bvEm=t;persist('clientes',c.id);if(ui.sheet&&ui.sheet.kind!=='cliente')closeSheet();refresh()}},
   waent(d){const v=S.vendas[d.v];if(!v)return;const c=S.clientes[v.clienteId];if(!c||!c.whatsapp)return toast('Cliente sem WhatsApp');const t=todayStr();
-    if(d.t==='cheg'){v.chegouEm=t;waEnq('chegou',c,fillTpl(tpl('chegou'),ctx(v,null,c)),'cheg:'+v.id+':'+t)}
+    if(d.t==='cheg'){v.chegouEm=t;waEnq('chegou',c,fillTpl(tpl(v.cortesia?'cortesia_chegou':'chegou'),ctx(v,null,c)),'cheg:'+v.id+':'+t)}
     else{if(!v.entregueEm)v.entregueEm=t;v.agradEm=t;waEnq('agradecimento',c,fillTpl(tpl('entrega'),ctx(v,null,c)),'agr:'+v.id)}
     persist('vendas',v.id);refresh()},
   async waaprovar(d){const r=await sb.rpc('wa_decidir',{p_id:d.id,p_acao:'aprovar'});if(r.error)toast('Não foi possível aprovar');else toast(WA.st&&WA.st.nuvem?'Aprovada: sai em instantes':'Aprovada: sai quando o computador da loja estiver ligado');waLoad()},
