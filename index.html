@@ -229,6 +229,8 @@ textarea{padding:10px 12px;min-height:96px;line-height:1.4;resize:vertical}
 .hint.bad{color:var(--bad)}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .grid3{display:grid;grid-template-columns:70px minmax(0,1fr) 92px;gap:8px}
+.is-cort .pg-forma,.is-cort .pg-orc,.is-cort [data-pgdata],.is-cort [data-pgpix],.is-cort [data-pgcart],.is-cort [data-pgparc]{display:none!important}
+.cort-opts{display:none;margin:-4px 0 12px}.is-cort .cort-opts{display:block}
 .aguard-box{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;margin-bottom:12px;border:1px dashed var(--line);border-radius:12px;background:var(--surface-2);cursor:pointer}
 .aguard-box input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--accent,#3D8BFD)}
 .btn.fu-feito{opacity:.62;font-weight:500}.btn.fu-feito.armed{opacity:1;border-color:var(--wa);color:inherit}
@@ -2918,11 +2920,14 @@ const newItem=tipo=>({tipo:tipo,nome:'',qtd:'1',valor:'',juros:'',lenteId:''});
 const cliFalta=c=>{const f=[];if(digits(c.whatsapp||'').length<10)f.push('WhatsApp');if(digits(c.cpf||'').length<11)f.push('CPF');if(!String(c.endereco||'').trim())f.push('endereço');if(!String(c.nascimento||'').trim())f.push('data de nascimento');return f};
 const listaTxt=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' e '+a[a.length-1];
 const avisoFalta=c=>{const f=cliFalta(c);return f.length?'Falta preencher: '+listaTxt(f)+'. Você pode salvar assim e completar depois.':''};
+function cortOpts(D){const p=D.cortPct==null?100:D.cortPct;const r=(v,l)=>'<label><input type="radio" name="cortpct" value="'+v+'" data-cortpct'+(String(p)===String(v)||(v==='x'&&![100,50].includes(+p))?' checked':'')+'><span>'+l+'</span></label>';
+  return '<div class="cort-opts"><div class="field"><span>Benefício da parceria</span><div class="seg s3" role="radiogroup" aria-label="Benefício da parceria">'+r(100,'Total (100%)')+r(50,'50%')+r('x','Outro')+'</div></div>'+
+    '<div class="field" data-cortx'+([100,50].includes(+p)?' hidden':'')+'><span>Benefício (%)</span><input type="number" min="1" max="100" inputmode="numeric" data-cortpctx value="'+([100,50].includes(+p)?'':esc(String(p)))+'" placeholder="Ex.: 30"></div></div>'}
 function newDraft(cid){return {cortesia:false,editId:'',clienteId:cid||(Object.keys(S.clientes).length?'':'__novo'),novo:{nome:'',cpf:'',whatsapp:'',endereco:'',nascimento:'',receitas:[blankReceita()]},vendedorId:'',entrega:'',itens:[newItem('produto')],jurosVenda:'',jurosParc:'',entrada:'',formaEntrada:'Pix',n:'3',primeira:addMonths(todayStr(),1),freq:'mes',forma:'Pix',cartaoN:'1',cartaoParc:'',data:todayStr(),obs:'',aguardando:false,pagarEm:''}}
 function editDraft(v){
   const par=v.parcelas.filter(p=>p.tipo==='parcela'&&p.parte!==2);const pct=x=>x?String(x).replace('.',','):'';const ent=v.parcelas.find(p=>p.tipo==='entrada');
-  return {cortesia:!!v.cortesia,editId:v.id,clienteId:v.clienteId,novo:{nome:'',cpf:'',whatsapp:'',endereco:''},
-    itens:v.itens.map(i=>({tipo:i.tipo,nome:i.nome,qtd:String(i.qtd),valor:centsToStr(i.valor),juros:pct(i.juros),lenteId:i.lenteId||'',fx:i.forn&&i.forn.fx?Object.assign({},i.forn.fx):null,forn:i.forn||null})),
+  return {cortesia:!!v.cortesia,cortPct:v.cortesiaPct==null?(v.cortesia?100:null):v.cortesiaPct,editId:v.id,clienteId:v.clienteId,novo:{nome:'',cpf:'',whatsapp:'',endereco:''},
+    itens:v.itens.map(i=>({tipo:i.tipo,nome:i.nome,qtd:String(i.qtd),valor:centsToStr(i.valorOrig!=null?i.valorOrig:i.valor),juros:pct(i.juros),lenteId:i.lenteId||'',fx:i.forn&&i.forn.fx?Object.assign({},i.forn.fx):null,forn:i.forn||null})),
     jurosVenda:pct(v.jurosVenda),jurosParc:pct(v.jurosParc),entrada:v.entrada?centsToStr(v.entrada):'',formaEntrada:(ent&&ent.forma)||'Pix',n:String(par.length),primeira:par.length?par[0].venc:addMonths(todayStr(),1),freq:v.freq==='semana'?'semana':'mes',forma:v.forma,legPix:v.forma==='Pix'&&par.length>0,cartaoN:String(v.cartaoN||1),cartaoParc:v.cartaoParc?centsToStr(v.cartaoParc):'',data:v.data,obs:v.obs||'',aguardando:!!v.aguardando,pagarEm:v.pagarEm||'',vendedorId:v.vendedorId||'',entrega:v.entregaPrev||''};
 }
 function pgDataField(D){
@@ -2941,7 +2946,7 @@ function sheetNova(){
   '<details><summary>Grau do cliente (opcional)</summary><div style="margin-top:10px">'+receitaForm((D.novo.receitas||(D.novo.receitas=[blankReceita()]))[0],0,'bind','novo.receitas.',false)+'</div></details></div></div>'+
   '<div class="sec"><h3>Itens da venda</h3><div id="items" class="stack"></div><div class="foot-row"><button class="btn" data-act="additem" data-t="produto">+ Produto</button><button class="btn" data-act="additem" data-t="lente">+ Lente</button></div>'+
   (parsePct(D.jurosVenda)?'<div class="field" data-pgparc'+(isAvista(D)?' hidden':'')+'><span>Juros sobre o total da venda (%), opcional</span><input type="text" inputmode="decimal" data-bind="jurosVenda" value="'+esc(D.jurosVenda)+'" placeholder="0"></div>':'')+'</div>'+
-  premVendSale(D)+'<div class="sec"><h3>Pagamento</h3>'+'<label class="aguard-box"><input type="checkbox" data-cortesia'+(D.cortesia?' checked':'')+'><span><b>Cortesia (parceria)</b><small>Para influencer ou parceiro. Pode deixar o valor zerado ou colocar um valor com desconto. Em vez do resumo da venda, o cliente recebe uma mensagem de agradecimento pela parceria.</small></span></label>'+((!D.editId||(S.vendas[D.editId]&&S.vendas[D.editId].aguardando))?'<label class="aguard-box"><input type="checkbox" data-aguard'+(D.aguardando?' checked':'')+'><span><b>Aguardando pagamento</b><small>Use para orçamento: o cliente ainda vai pagar ou dar a entrada. Não conta como venda, nem no caixa, nem nas cobranças. Vira venda quando você marcar como pago.</small></span></label>'+pgDataField(D):'')+'<p class="hint bad" data-lnwarn hidden style="margin:0 0 8px"></p><div class="field"><span>Forma de pagamento</span><div class="seg s3" role="radiogroup" aria-label="Forma de pagamento"><label><input type="radio" name="forma" value="Pix" data-bind="forma"'+(D.forma==='Pix'?' checked':'')+'><span>'+(D.legPix?'Pix':'Pix à vista')+'</span></label><label><input type="radio" name="forma" value="Boleto" data-bind="forma"'+(D.forma==='Boleto'?' checked':'')+'><span>Boleto parcelado</span></label><label><input type="radio" name="forma" value="Cartão de crédito" data-bind="forma"'+(D.forma==='Cartão de crédito'?' checked':'')+'><span>Cartão de crédito</span></label></div></div>'+
+  premVendSale(D)+'<div class="sec'+(D.cortesia?' is-cort':'')+'" data-secpag><h3>Pagamento</h3>'+'<label class="aguard-box"><input type="checkbox" data-cortesia'+(D.cortesia?' checked':'')+'><span><b>Cortesia (parceria)</b><small>Para influencer ou parceiro. Não é venda: não tem Pix, cartão nem boleto. Escolha quanto foi de benefício. Em vez do resumo da venda, o parceiro recebe uma mensagem de agradecimento pela parceria.</small></span></label>'+cortOpts(D)+((!D.editId||(S.vendas[D.editId]&&S.vendas[D.editId].aguardando))?'<label class="aguard-box pg-orc"><input type="checkbox" data-aguard'+(D.aguardando?' checked':'')+'><span><b>Aguardando pagamento</b><small>Use para orçamento: o cliente ainda vai pagar ou dar a entrada. Não conta como venda, nem no caixa, nem nas cobranças. Vira venda quando você marcar como pago.</small></span></label>'+pgDataField(D):'')+'<p class="hint bad" data-lnwarn hidden style="margin:0 0 8px"></p><div class="field pg-forma"><span>Forma de pagamento</span><div class="seg s3" role="radiogroup" aria-label="Forma de pagamento"><label><input type="radio" name="forma" value="Pix" data-bind="forma"'+(D.forma==='Pix'?' checked':'')+'><span>'+(D.legPix?'Pix':'Pix à vista')+'</span></label><label><input type="radio" name="forma" value="Boleto" data-bind="forma"'+(D.forma==='Boleto'?' checked':'')+'><span>Boleto parcelado</span></label><label><input type="radio" name="forma" value="Cartão de crédito" data-bind="forma"'+(D.forma==='Cartão de crédito'?' checked':'')+'><span>Cartão de crédito</span></label></div></div>'+
   '<p class="sub" data-pgpix'+(isAvista(D)&&D.forma!=='Cartão de crédito'?'':' hidden')+' style="margin:0 0 10px">Pagamento à vista no Pix: o valor total entra como recebido na data da venda, sem parcelas.</p>'+
   '<div data-pgcart'+(D.forma==='Cartão de crédito'?'':' hidden')+'><div class="grid2"><div class="field"><span>Em quantas vezes</span><select data-bind="cartaoN">'+Array.from({length:18},(_,i)=>i+1).map(k=>'<option value="'+k+'"'+(String(D.cartaoN||'1')===String(k)?' selected':'')+'>'+(k===1?'1x (à vista)':k+'x')+'</option>').join('')+'</select></div><div class="field"><span>Valor de cada parcela (R$), opcional</span><input type="text" inputmode="decimal" data-bind="cartaoParc" value="'+esc(D.cartaoParc||'')+'" placeholder="0,00"></div></div><p class="sub" style="margin:0 0 10px">O valor total entra como recebido na data da venda e o cliente não fica com parcelas para cobrar. Anote aqui quanto ficou cada parcela na maquininha, já com os juros dela. É só anotação, não muda o total da venda.</p></div>'+
   '<div class="grid2"><div class="field"><span>Data da venda</span><input type="date" data-bind="data" value="'+esc(D.data)+'"></div><div class="field"><span>Data de entrega (opcional)</span><input type="date" data-bind="entrega" value="'+esc(D.entrega||'')+'"></div></div>'+
@@ -2966,7 +2971,7 @@ function renderItems(){
   }).join('')+((D.itens.some(i=>i.tipo==='lente')&&!ls.length)?'<p class="sub">Cadastre suas lentes na aba Lentes e volte aqui.</p>':'');
 }
 // Pix = à vista (sem parcelas e sem juros); Boleto = parcelado. Vendas antigas parceladas no Pix continuam como estavam.
-const isAvista=D=>!!D&&((D.forma==='Pix'&&!D.legPix)||D.forma==='Cartão de crédito');
+const isAvista=D=>!!D&&(!!D.cortesia||(D.forma==='Pix'&&!D.legPix)||D.forma==='Cartão de crédito');
 function lnToggle(){const D=ui.draft;if(!D)return;const b=lnBloq(D.clienteId),r=$('input[name=forma][value=Boleto]'),w=$('[data-lnwarn]');if(r){r.disabled=b;r.parentElement.style.opacity=b?'.45':''}if(w){w.hidden=!b;if(b){const o=listaNegra()[D.clienteId];w.innerHTML='<b>Cliente na lista negra: só à vista.</b> '+esc(o.mot.map(x=>x.txt).join(' · '))}}
   if(b&&D.forma==='Boleto'){D.forma='Pix';const px=$('input[name=forma][value=Pix]');if(px)px.checked=true;pgToggle()}}
 function pgToggle(){const av=isAvista(ui.draft),cc=!!ui.draft&&ui.draft.forma==='Cartão de crédito';document.querySelectorAll('[data-pgparc]').forEach(el=>el.hidden=av);document.querySelectorAll('[data-pgpix]').forEach(el=>el.hidden=!av||cc);document.querySelectorAll('[data-pgcart]').forEach(el=>el.hidden=!cc)}
@@ -2977,8 +2982,9 @@ function draftState(){
   if(D.clienteId&&!isAvista(D)&&lnBloq(D.clienteId)&&!(D.editId&&S.vendas[D.editId]&&!S.vendas[D.editId].aguardando&&S.vendas[D.editId].forma===D.forma))E('Cliente na lista negra: só pode comprar à vista (Pix ou cartão)','#f-cli');
   const av0=isAvista(D);
   const itens=D.itens.map(it=>({tipo:it.tipo,nome:(it.nome||'').trim(),qtd:Math.max(1,parseInt(it.qtd,10)||1),valor:parseMoney(it.valor),juros:av0?0:parsePct(it.juros),lenteId:it.lenteId||'',forn:it.tipo==='lente'&&it.forn?it.forn:null}));
+  if(D.cortesia){const pc=Math.min(100,Math.max(0,D.cortPct==null?100:+D.cortPct));itens.forEach(it=>{it.valorOrig=it.valor;it.valor=Math.round(it.valor*(100-pc)/100)})}
   if(!itens.length)errs.push('Adicione ao menos um item');
-  itens.forEach((it,i)=>{if(!it.nome)E('Item '+(i+1)+': '+(it.tipo==='lente'?'escolha a lente':'informe o nome do produto'),it.tipo==='lente'?'[data-lente="'+i+'"]':'[data-item="'+i+'"][data-f="nome"]');else if(it.valor<0||(it.valor===0&&!D.cortesia))E('Item '+(i+1)+': informe o valor','[data-item="'+i+'"][data-f="valor"]')});
+  itens.forEach((it,i)=>{if(!it.nome)E('Item '+(i+1)+': '+(it.tipo==='lente'?'escolha a lente':'informe o nome do produto'),it.tipo==='lente'?'[data-lente="'+i+'"]':'[data-item="'+i+'"][data-f="nome"]');else if(it.valor<0||((it.valorOrig!=null?it.valorOrig:it.valor)===0&&!D.cortesia))E('Item '+(i+1)+': informe o valor','[data-item="'+i+'"][data-f="valor"]')});
   const av=isAvista(D),jv=av?0:parsePct(D.jurosVenda),jp=av?0:parsePct(D.jurosParc);
   let entradaIn=parseMoney(D.entrada);let c=calcVenda(itens,jv,entradaIn,jp);
   if(av){entradaIn=c.total;c=calcVenda(itens,jv,entradaIn,0)}
@@ -3009,15 +3015,17 @@ function updateVenda(){
   const na=$('#novo-aviso');if(na){const tx=(ui.draft.clienteId==='__novo'&&ui.draft.novo.nome.trim())?avisoFalta(ui.draft.novo):'';na.textContent=tx;na.hidden=!tx}
   ui.vTarget=st.targets[0]||'';const vh=$('#vhint');vh.textContent=st.errs.length?'Falta preencher: '+st.errs[0]+(st.errs.length>1?' (e mais '+(st.errs.length-1)+')':''):'';vh.hidden=!st.errs.length;$('#vsave').disabled=st.errs.length>0;
   const lbl=ui.draft.editId?'Salvar alterações':ui.draft.aguardando?'Salvar orçamento':ui.draft.cortesia?'Registrar cortesia':'Fechar venda';
-  $('#vsave').textContent=st.errs.length?lbl:lbl+(ui.draft.aguardando?' de ':' de ')+brl(c.total);
+  $('#vsave').textContent=st.errs.length||ui.draft.cortesia?lbl:lbl+(ui.draft.aguardando?' de ':' de ')+brl(c.total);
+  if(ui.draft.cortesia){const pc=ui.draft.cortPct==null?100:+ui.draft.cortPct,orig=st.itens.reduce((a,it)=>a+(it.valorOrig!=null?it.valorOrig:it.valor)*it.qtd,0),cu=st.itens.reduce((a,it)=>a+(it.forn?it.forn.custo*it.qtd:0),0);
+    $('#sum').innerHTML='<div class="sum-row big"><span>Cortesia</span><span>'+(pc>=100?'Total':pc+'%')+'</span></div><div class="sum-row"><span>Valor dos itens</span><span>'+brl(orig)+'</span></div><div class="sum-row"><span>Benefício para o parceiro</span><span>'+brl(orig-c.total)+'</span></div>'+(c.total>0?'<div class="sum-row"><span>O parceiro paga</span><span>'+brl(c.total)+'</span></div>':'')+(cu>0?'<div class="sum-row"><span>Custo das lentes (fornecedor + laboratório)</span><span>'+brl(cu)+'</span></div>':'')+'<div class="meta">Não entra como venda paga: sem Pix, cartão ou boleto. O parceiro recebe a mensagem de agradecimento pela parceria.</div>'}
 }
 function salvarVenda(){
   if(!ui.draft)return;const st=draftState();if(st.errs.length){toast(st.errs[0]);return}
   const D=ui.draft;let cid=D.clienteId;
   if(cid==='__novo'){const cl=makeCliente(D.novo);cid=cl.id;S.clientes[cid]=cl;persist('clientes',cid);premWaHook('bv',null,null,cl)}
-  const v=makeVenda(cid,{itens:st.itens,jurosVenda:st.jv,jurosParc:st.jp,entrada:st.entrada,formaEntrada:st.av?(D.forma==='Cartão de crédito'?'Cartão de crédito':'Pix'):D.formaEntrada,n:st.n,primeira:D.primeira,freq:D.freq,forma:D.forma,data:D.data,obs:D.obs,cartaoN:D.cartaoN,cartaoParc:parseMoney(D.cartaoParc||'')});
+  const v=makeVenda(cid,{itens:st.itens,jurosVenda:st.jv,jurosParc:st.jp,entrada:st.entrada,formaEntrada:D.cortesia?'Cortesia':st.av?(D.forma==='Cartão de crédito'?'Cartão de crédito':'Pix'):D.formaEntrada,n:st.n,primeira:D.primeira,freq:D.freq,forma:D.cortesia?'Cortesia':D.forma,data:D.data,obs:D.obs,cartaoN:D.cartaoN,cartaoParc:parseMoney(D.cartaoParc||'')});
   const old=D.editId?S.vendas[D.editId]:null;
-  if(D.cortesia)v.cortesia=true;else delete v.cortesia;
+  if(D.cortesia){v.cortesia=true;v.cortesiaPct=D.cortPct==null?100:+D.cortPct;v.valorOriginal=st.itens.reduce((a,it)=>a+(it.valorOrig!=null?it.valorOrig:it.valor)*it.qtd,0);v.itens.forEach((it,i)=>{const o=st.itens[i];if(o&&o.valorOrig!=null)it.valorOrig=o.valorOrig})}else{delete v.cortesia;delete v.cortesiaPct;delete v.valorOriginal}
   if(D.aguardando&&(!old||old.aguardando)){v.aguardando=true;if(D.pagarEm)v.pagarEm=D.pagarEm;v.parcelas.forEach(p=>{if(p.tipo==='entrada'){p.pago=false;p.pagoEm=null;p.forma=null}})}
   if(old){
     const oe=old.parcelas.filter(p=>p.tipo==='entrada');const op0=old.parcelas.find(p=>p.tipo==='parcela');
@@ -6014,7 +6022,9 @@ function onField(e){
       const a=addMonths(todayStr(),1),b=addDays(todayStr(),7),pi=$('[data-bind="primeira"]');if(!D.editId&&(D.primeira===a||D.primeira===b)){D.primeira=D.freq==='semana'?b:a;if(pi)pi.value=D.primeira}}
     updateVenda();
   }
-  if(t.dataset.cortesia!==undefined&&ui.draft){ui.draft.cortesia=t.checked;updateVenda()}
+  if(t.dataset.cortesia!==undefined&&ui.draft){ui.draft.cortesia=t.checked;if(t.checked&&ui.draft.cortPct==null)ui.draft.cortPct=100;if(t.checked)ui.draft.aguardando=false;const sp=$('[data-secpag]');if(sp)sp.classList.toggle('is-cort',t.checked);const ag=$('[data-aguard]');if(ag&&t.checked)ag.checked=false;renderItems();updateVenda()}
+  if(t.dataset.cortpct!==undefined&&ui.draft){const x=$('[data-cortx]');if(t.value==='x'){if(x)x.hidden=false;const i=$('[data-cortpctx]');ui.draft.cortPct=Math.min(100,Math.max(1,parseInt(i&&i.value,10)||30))}else{if(x)x.hidden=true;ui.draft.cortPct=+t.value}updateVenda()}
+  if(t.dataset.cortpctx!==undefined&&ui.draft){ui.draft.cortPct=Math.min(100,Math.max(1,parseInt(t.value,10)||0))||1;updateVenda()}
   if(t.dataset.aguard!==undefined&&ui.draft){ui.draft.aguardando=t.checked;const pg=$('[data-pgdata]');if(pg)pg.hidden=!t.checked;updateVenda()}
   if(t.dataset.cbind&&ui.cdraft)setPath(ui.cdraft,t.dataset.cbind,t.value);
   if(t.dataset.os!==undefined&&ui.os)setPath(ui.os,t.dataset.os,t.value);
