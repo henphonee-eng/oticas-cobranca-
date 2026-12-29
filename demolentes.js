@@ -53,6 +53,8 @@ const CSS=`
 .dx-rx .dx-step button{width:34px;height:36px;font-size:19px}
 .dx-l{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border-radius:14px;background:#0F1A2F;border:1px solid rgba(255,255,255,.08);padding:12px;margin-bottom:8px;color:inherit;font:inherit;cursor:pointer}
 .dx-l .n{flex:1;min-width:0}
+.dx-l>img{flex:none;width:68px;height:52px;border-radius:10px;object-fit:cover;background:#fff}
+.dx-sheet>img{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin-bottom:12px;background:#fff}
 .dx-l .n b{display:block;font-size:15px;overflow-wrap:anywhere}
 .dx-l .p{font-family:var(--f-display,system-ui);font-weight:700;font-size:17px;white-space:nowrap}
 .dx-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
@@ -290,19 +292,32 @@ function montarEspessura(box,pre){
   const path=pts=>'M'+pts.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L')+'Z';
   function anel(pts,E,ox,flip,cor){// faixa da borda (quanto mais grossa, mais larga) + anéis
     const cx=(flip?-E.oc[0]:E.oc[0])+ox;const pp=P(pts,ox,flip);const inn=pp.map((p,i)=>{const dx=p[0]-cx,dy=p[1],d=Math.hypot(dx,dy)||1;const w=Math.min(d*.6,E.bordas[i]*.62);return [p[0]-dx/d*w,p[1]-dy/d*w]});
-    let s='<path d="'+path(pp)+' '+path(inn.slice().reverse())+'" fill-rule="evenodd" fill="'+(st.borda==='fosca'?'rgba(228,234,242,.82)':'url(#dxbp)')+'"/>';
+    let s='<path d="'+path(pp)+' '+path(inn.slice().reverse())+'" fill-rule="evenodd" fill="'+(st.borda==='fosca'?'url(#dxbf)':'url(#dxbp)')+'" fill-opacity="'+(st.borda==='fosca'?.88:1)+'"/>';
     const n=st.F<0?Math.min(6,Math.floor(E.max/1.6)):0;for(let r=1;r<=n;r++){const f=r/(n+1);s+='<path d="'+path(pp.map((p,i)=>[p[0]+(inn[i][0]-p[0])*f,p[1]+(inn[i][1]-p[1])*f]))+'" fill="none" stroke="rgba(255,255,255,'+(st.ar?.10:.22)+')" stroke-width=".35"/>'}
     return s}
-  const defs='<defs><linearGradient id="dxbp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.75)"/><stop offset=".5" stop-color="rgba(190,220,255,.35)"/><stop offset="1" stop-color="rgba(255,255,255,.6)"/></linearGradient><linearGradient id="dxln" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(160,200,255,.20)"/><stop offset="1" stop-color="rgba(160,200,255,.08)"/></linearGradient><linearGradient id="dxsk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9B999"/><stop offset="1" stop-color="#D49C7B"/></linearGradient></defs>';
-  const brilho=(pts,ox,flip)=>st.ar?'':'<g opacity=".55"><path d="'+path(P(pts,ox,flip))+'" fill="none"/><ellipse cx="'+(ox-st.aro*.16)+'" cy="'+(-st.aro*.12)+'" rx="'+st.aro*.2+'" ry="'+st.aro*.07+'" fill="rgba(255,255,255,.55)" transform="rotate(-24 '+(ox-st.aro*.16)+' '+(-st.aro*.12)+')"/><ellipse cx="'+(ox+st.aro*.18)+'" cy="'+(st.aro*.14)+'" rx="'+st.aro*.08+'" ry="'+st.aro*.03+'" fill="rgba(255,255,255,.45)" transform="rotate(-24 '+(ox+st.aro*.18)+' '+(st.aro*.14)+')"/></g>';
-  const arm=(pts,ox,flip)=>st.arm?'<path d="'+path(P(pts,ox,flip))+'" fill="none" stroke="#2A3142" stroke-width="2.6" stroke-linejoin="round"/><path d="'+path(P(pts,ox,flip))+'" fill="none" stroke="rgba(255,255,255,.18)" stroke-width=".5" transform="translate(0 -.6)"/>':'';
+  const defs='<defs>'+
+    '<linearGradient id="dxbp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2F7FB" stop-opacity=".95"/><stop offset=".3" stop-color="#8FA9C0" stop-opacity=".9"/><stop offset=".5" stop-color="#4E6A82" stop-opacity=".92"/><stop offset=".72" stop-color="#9BB4CA" stop-opacity=".9"/><stop offset="1" stop-color="#F4F8FC" stop-opacity=".95"/></linearGradient>'+
+    '<linearGradient id="dxbf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EEF2F6"/><stop offset=".5" stop-color="#C9D2DC"/><stop offset="1" stop-color="#E6EBF0"/></linearGradient>'+
+    '<radialGradient id="dxln" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset=".55" stop-color="#B8D2EE" stop-opacity=".06"/><stop offset="1" stop-color="#7FA2C8" stop-opacity=".16"/></radialGradient>'+
+    '<linearGradient id="dxfr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A5366"/><stop offset=".45" stop-color="#151A24"/><stop offset="1" stop-color="#303848"/></linearGradient>'+
+    '<linearGradient id="dxcsA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3F7FB" stop-opacity=".95"/><stop offset=".35" stop-color="#9DB3C8" stop-opacity=".85"/><stop offset=".6" stop-color="#5C7790" stop-opacity=".85"/><stop offset="1" stop-color="#E9F0F7" stop-opacity=".95"/></linearGradient>'+
+    '<linearGradient id="dxcsB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EAF6FF" stop-opacity=".95"/><stop offset=".35" stop-color="#7FC2F2" stop-opacity=".85"/><stop offset=".6" stop-color="#3D7FB5" stop-opacity=".85"/><stop offset="1" stop-color="#DDF0FF" stop-opacity=".95"/></linearGradient>'+
+    '<filter id="dxsh" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>'+
+    '<linearGradient id="dxsk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9B999"/><stop offset="1" stop-color="#D49C7B"/></linearGradient></defs>';
+  // reflexos: um brilho suave sempre (vidro de verdade) e reflexos fortes quando não tem antirreflexo; com antirreflexo, leve tom verde
+  const brilho=(pts,ox,flip)=>{const a=st.aro,cx=ox-(flip?-1:1)*a*.12,cy=-a*.14;
+    let s='<path d="M'+(cx-a*.22)+' '+(cy+a*.06)+' Q'+(cx-a*.12)+' '+(cy-a*.12)+' '+(cx+a*.14)+' '+(cy-a*.1)+'" fill="none" stroke="#fff" stroke-opacity="'+(st.ar?.22:.55)+'" stroke-width="'+(a*.035)+'" stroke-linecap="round"/>';
+    if(st.ar)s+='<path d="M'+(ox-a*.3)+' '+(a*.2)+' Q'+ox+' '+(a*.3)+' '+(ox+a*.3)+' '+(a*.16)+'" fill="none" stroke="#7DFFB0" stroke-opacity=".13" stroke-width="'+(a*.05)+'" stroke-linecap="round"/>';
+    else s+='<ellipse cx="'+(ox+a*.16)+'" cy="'+(a*.12)+'" rx="'+a*.12+'" ry="'+a*.04+'" fill="#fff" fill-opacity=".42" transform="rotate(-24 '+(ox+a*.16)+' '+(a*.12)+')"/><ellipse cx="'+(ox-a*.05)+'" cy="'+(-a*.02)+'" rx="'+a*.3+'" ry="'+a*.2+'" fill="#fff" fill-opacity=".10"/>';
+    return '<g clip-path="url(#dxcl'+(flip?'b':'a')+')">'+s+'</g>'};
+  const arm=(pts,ox,flip)=>st.arm?'<path d="'+path(P(pts,ox,flip))+'" fill="none" stroke="url(#dxfr)" stroke-width="2.8" stroke-linejoin="round"/><path d="'+path(P(pts,ox,flip))+'" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".45" transform="translate(0 -.9)"/>':'<path d="'+path(P(pts,ox,flip))+'" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".35"/>';
   const rot=(x,y,t,sz,c)=>'<text x="'+x+'" y="'+y+'" fill="'+(c||'#DCE6F8')+'" font-size="'+(sz||4.2)+'" font-family="sans-serif" font-weight="700" text-anchor="middle">'+esc(t)+'</text>';
   function frente(R,olhar){const ox=st.aro/2+9;const ys=R.pts.map(p=>p[1]),top=Math.min(...ys),bot=Math.max(...ys);const W=2*ox+st.aro+16;let s='';
     if(olhar){const M=1/(1-.012*st.F);s+='<clipPath id="dxca"><path d="'+path(P(R.pts,-ox,false))+'"/></clipPath><clipPath id="dxcb"><path d="'+path(P(R.pts,ox,true))+'"/></clipPath>';
       const rosto=rostoSvg();s+=rosto;[['dxca',-ox,false,R.A],['dxcb',ox,true,R.B]].forEach(z=>{const cx=(z[2]?-z[3].oc[0]:z[3].oc[0])+z[1];s+='<g clip-path="url(#'+z[0]+')"><g transform="translate('+cx+' 0) scale('+M.toFixed(4)+') translate('+(-cx)+' 0)">'+rosto+'</g></g>'})}
-    s+='<path d="'+path(P(R.pts,-ox,false))+'" fill="url(#dxln)"/><path d="'+path(P(R.pts,ox,true))+'" fill="url(#dxln)"/>';
+    s+='<clipPath id="dxcla"><path d="'+path(P(R.pts,-ox,false))+'"/></clipPath><clipPath id="dxclb"><path d="'+path(P(R.pts,ox,true))+'"/></clipPath>';if(!olhar)s+='<ellipse cx="0" cy="'+(bot+4)+'" rx="'+(ox+st.aro*.45)+'" ry="3.2" fill="#000" opacity=".45" filter="url(#dxsh)"/>';s+='<path d="'+path(P(R.pts,-ox,false))+'" fill="url(#dxln)"/><path d="'+path(P(R.pts,ox,true))+'" fill="url(#dxln)"/>';
     s+=anel(R.pts,R.A,-ox,false)+anel(R.pts,R.B,ox,true)+brilho(R.pts,-ox,false)+brilho(R.pts,ox,true)+arm(R.pts,-ox,false)+arm(R.pts,ox,true);
-    if(st.arm)s+='<path d="M'+(-ox+st.aro/2-1)+' '+(top*.55)+' Q0 '+(top*.9)+' '+(ox-st.aro/2+1)+' '+(top*.55)+'" fill="none" stroke="#2A3142" stroke-width="2.4"/>';
+    if(st.arm)s+='<path d="M'+(-ox+st.aro/2-1)+' '+(top*.55)+' Q0 '+(top*.9)+' '+(ox-st.aro/2+1)+' '+(top*.55)+'" fill="none" stroke="url(#dxfr)" stroke-width="2.4"/>'+[-1,1].map(k=>'<path d="M'+(k*7.5)+' '+(top*.15)+' q'+(k*1.6)+' 4 '+(k*.4)+' 8" fill="none" stroke="#C9D3DF" stroke-opacity=".6" stroke-width="1.4" stroke-linecap="round"/>').join('');
     s+=olhar?'':rot(-ox,bot+9,'A · '+st.a)+rot(ox,bot+9,'B · '+st.b,4.2,'#7CC8FF');
     return '<svg viewBox="'+(-W/2)+' '+(top-8)+' '+W+' '+(bot-top+22)+'" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%">'+defs+s+'</svg>'}
   function rostoSvg(){return '<g><rect x="-130" y="-90" width="260" height="190" fill="#CFD2D6"/><image href="/lentes/cenas/rosto.jpg" x="-118.5" y="-58.4" width="237.4" height="158.3" preserveAspectRatio="none"/></g>'}
@@ -311,7 +326,7 @@ function montarEspessura(box,pre){
   function curva(arr,ox,flip,Rb,yb,ex){ex=ex||1;// frente curva com base e trás = frente + espessura (vista em corte/silhueta)
     const f=arr.map(p=>{const u=flip?-p[0]:p[0];const z=Rb-Math.sqrt(Math.max(0,Rb*Rb-u*u));return [u+ox,yb+z,yb+z+p[1]*ex]});
     return 'M'+f.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L')+'L'+f.slice().reverse().map(p=>p[0].toFixed(2)+' '+p[2].toFixed(2)).join('L')+'Z'}
-  const cor=(k)=>k?'rgba(124,200,255,.55)':'rgba(220,230,245,.55)';
+  const cor=(k)=>k?'url(#dxcsB)':'url(#dxcsA)';
   function topo(R){const S=silhueta(R,0);const ox=st.aro/2+9;const Rb=st.F<0?130:90;const mx=Math.max(R.A.max,R.B.max,R.A.tc,R.B.tc);let s='';
     [[S[0],-ox,false,0,R.A,st.a],[S[1],ox,true,1,R.B,st.b]].forEach(z=>{s+='<path d="'+curva(z[0],z[1],z[2],Rb,0,2)+'" fill="'+cor(z[3])+'" stroke="'+(z[3]?'#7CC8FF':'#E6EEF9')+'" stroke-width=".4"/>'+rot(z[1],2*mx+16,(z[3]?'B · ':'A · ')+z[5],4.2,z[3]?'#7CC8FF':0)+rot(z[1],2*mx+22,'borda até '+num(z[4].max,1)+' mm',3.4,'#9DB0D3')});
     if(st.arm)s+='<path d="M'+(-ox-st.aro/2-2)+' -1.5 L'+(ox+st.aro/2+2)+' -1.5" stroke="#2A3142" stroke-width="2.2"/>';
@@ -319,13 +334,13 @@ function montarEspessura(box,pre){
   function perfil(R){const S=silhueta(R,1);const Rb=st.F<0?130:90;const ys=R.pts.map(p=>p[1]);const top=Math.min(...ys),bot=Math.max(...ys);const mx=Math.max(R.A.max,R.B.max,R.A.tc,R.B.tc);let s='';
     [[S[0],-28,0,R.A,st.a],[S[1],28,1,R.B,st.b]].forEach(z=>{const f=z[0].map(p=>{const u=p[0];const zz=Rb-Math.sqrt(Rb*Rb-u*u);return [z[1]+zz,u,z[1]+zz+p[1]*2]});
       s+='<path d="M'+f.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L')+'L'+f.slice().reverse().map(p=>p[2].toFixed(2)+' '+p[1].toFixed(2)).join('L')+'Z" fill="'+cor(z[2])+'" stroke="'+(z[2]?'#7CC8FF':'#E6EEF9')+'" stroke-width=".4"/>'+rot(z[1]+mx,bot+9,(z[2]?'B · ':'A · ')+z[4],4.2,z[2]?'#7CC8FF':0)+rot(z[1]+mx,bot+15,'até '+num(z[3].max,1)+' mm',3.4,'#9DB0D3')});
-    return '<svg viewBox="-60 '+(top-8)+' 120 '+(bot-top+30)+'" style="width:100%;height:100%">'+s+rot(0,bot+21,'espessura desenhada 2 vezes maior para ver melhor',3,'#7F93B8')+'</svg>'}
+    return '<svg viewBox="-60 '+(top-8)+' 120 '+(bot-top+30)+'" style="width:100%;height:100%">'+defs+s+rot(0,bot+21,'espessura desenhada 2 vezes maior para ver melhor',3,'#7F93B8')+'</svg>'}
   function corte(R){const lo=Math.min(...R.pts.map(p=>p[0])),hi=Math.max(...R.pts.map(p=>p[0]));const Rb=st.F<0?130:90;let s='';const mx=Math.max(R.A.max,R.B.max,R.A.tc,R.B.tc);
     [[R.A,st.a,0,0],[R.B,st.b,1,mx+22]].forEach(z=>{const E=z[0],arr=[];for(let x=lo;x<=hi+1e-6;x+=(hi-lo)/80)arr.push([x,E.t(x,0)]);
       s+='<path d="'+curva(arr,0,false,Rb,z[3])+'" fill="'+cor(z[2])+'" stroke="'+(z[2]?'#7CC8FF':'#E6EEF9')+'" stroke-width=".35"/>';
       const tn=E.t(hi,0),tt=E.t(lo,0),y0=z[3];const zf=u=>Rb-Math.sqrt(Rb*Rb-u*u);
       s+=rot(0,y0-4,(z[2]?'B · ':'A · ')+z[1],4,z[2]?'#7CC8FF':0)+rot(lo+5,y0+zf(lo)+tt+6,num(tt,1)+' mm',3.3,'#C7D4EE')+rot(hi-5,y0+zf(hi)+tn+6,num(tn,1)+' mm',3.3,'#C7D4EE')+rot(E.oc[0],y0+zf(E.oc[0])+E.tc+6,'centro '+num(E.tc,1),3.3,'#C7D4EE')});
-    return '<svg viewBox="'+(lo-6)+' -12 '+(hi-lo+12)+' '+(2*mx+56)+'" style="width:100%;height:100%">'+s+rot(lo+6,2*mx+34,'← lado de fora',2.8,'#9DB0D3')+rot(hi-7,2*mx+34,'lado do nariz →',2.8,'#9DB0D3')+rot((lo+hi)/2,2*mx+40,'corte na altura da pupila',2.8,'#7F93B8')+'</svg>'}
+    return '<svg viewBox="'+(lo-6)+' -12 '+(hi-lo+12)+' '+(2*mx+56)+'" style="width:100%;height:100%">'+defs+s+rot(lo+6,2*mx+34,'← lado de fora',2.8,'#9DB0D3')+rot(hi-7,2*mx+34,'lado do nariz →',2.8,'#9DB0D3')+rot((lo+hi)/2,2*mx+40,'corte na altura da pupila',2.8,'#7F93B8')+'</svg>'}
   function pinta(){const R=calc();out.textContent=grauTxt(st.F);rng.value=st.F;
     const fA=R.A.max,fB=R.B.max,c=st.F>0;const ref=c?[R.A.tc,R.B.tc]:[fA,fB];const pct=Math.round((1-ref[1]/ref[0])*100),pg=Math.round((1-R.gB/R.gA)*100);
     const M=1/(1-.012*st.F),pm=Math.round((M-1)*100);
@@ -408,6 +423,7 @@ function attrs(l){const n=(l.nome+' '+(l.tipo||'')).toUpperCase();const im=n.mat
   const tipo=/BIFOC/.test(n)?'bif':/OCUPAC/.test(n)?'ocup':/MULT|PROGRESS/.test(n)?'multi':'vs';
   return {idx,tipo,ar:/ANTIRR|(^|[^A-Z])AR([^A-Z]|$)|CRIZAL|NO ?REFLEX/.test(n),azul:/BLUE|AZUL/.test(n),foto:/FOTO|TRANSIT|AC+LIMAT|SENSITY|GEN ?S|SOLAR/.test(n),dig:/DIGITAL|FREE ?FORM/.test(n)}}
 const TIPON={vs:'Visão simples',multi:'Multifocal',bif:'Bifocal',ocup:'Ocupacional'};
+const fotoLente=l=>'/lentes/fotos/'+(l.foto?'foto':l.azul?'azul':l.tipo!=='vs'?'multi':l.ar?'ar':'vs')+'.jpg';
 function idxMin(g){return g<=2?1.5:g<=4?1.56:g<=6?1.59:g<=8?1.67:1.74}
 function montarReceita(box,ir){
   const st={od:{e:0,c:0},oe:{e:0,c:0},ad:0,igual:true,tipo:'auto',f:{ar:false,azul:false,foto:false},det:-1};
@@ -430,13 +446,13 @@ function montarReceita(box,ir){
     const g=grau(),min=idxMin(g),tp=st.tipo==='auto'?(st.ad>0?'multi':'vs'):st.tipo;
     const base=L.filter(l=>(tp==='todas'||(tp==='multi'?l.tipo!=='vs':l.tipo===tp))&&(!st.f.ar||l.ar)&&(!st.f.azul||l.azul)&&(!st.f.foto||l.foto)).sort((a,b)=>a.valor-b.valor);
     const ok=base.filter(l=>!l.idx||parseFloat(l.idx)>=min-1e-6),no=base.filter(l=>l.idx&&parseFloat(l.idx)<min-1e-6);
-    const card=l=>'<button class="dx-l" data-l="'+l.i+'"><div class="n"><b>'+esc(l.nome)+'</b><div class="dx-chips"><i>'+TIPON[l.tipo]+'</i>'+(l.idx?'<i'+(parseFloat(l.idx)>=min-1e-6?' class="ok"':' class="w"')+'>Índice '+l.idx+'</i>':'')+(l.ar?'<i>Antirreflexo</i>':'')+(l.azul?'<i>Filtro azul</i>':'')+(l.foto?'<i>Fotossensível</i>':'')+'</div></div><span class="p">'+brl(l.valor||0)+'</span></button>';
+    const card=l=>'<button class="dx-l" data-l="'+l.i+'"><img src="'+fotoLente(l)+'" alt="" loading="lazy"><div class="n"><b>'+esc(l.nome)+'</b><div class="dx-chips"><i>'+TIPON[l.tipo]+'</i>'+(l.idx?'<i'+(parseFloat(l.idx)>=min-1e-6?' class="ok"':' class="w"')+'>Índice '+l.idx+'</i>':'')+(l.ar?'<i>Antirreflexo</i>':'')+(l.azul?'<i>Filtro azul</i>':'')+(l.foto?'<i>Fotossensível</i>':'')+'</div></div><span class="p">'+brl(l.valor||0)+'</span></button>';
     const forte=['od','oe'].map(o=>[st[o].e,st[o].e+st[o].c]).flat().sort((a,b)=>Math.abs(b)-Math.abs(a))[0]||0;
     outEl.innerHTML='<p class="dx-sec">Grau mais forte: '+grauTxt(forte)+(g>2?' · para ficar fina, índice '+min.toFixed(2)+' ou mais':' · qualquer índice serve')+(st.ad>0?' · com adição: multifocal':'')+'</p>'+
       (ok.length?ok.map(card).join(''):'<div class="dx-card"><p class="dx-note" style="margin:0">Nenhuma lente cadastrada com esses filtros.</p></div>')+
       (no.length?'<details style="margin-top:8px"><summary class="dx-sec" style="cursor:pointer">'+no.length+' lente'+(no.length>1?'s ficam':' fica')+' grossa'+(no.length>1?'s':'')+' para esse grau</summary>'+no.map(card).join('')+'</details>':'');
     const sh=$('.dx-sheet',box);if(sh)sh.remove();
-    if(st.det>=0){const l=L[st.det];const m=document.createElement('div');m.className='dx-sheet';m.innerHTML='<h3>'+esc(l.nome)+'</h3><div class="dx-chips" style="margin-bottom:10px"><i>'+TIPON[l.tipo]+'</i>'+(l.idx?'<i>Índice '+l.idx+'</i>':'')+(l.ar?'<i>Antirreflexo</i>':'')+(l.azul?'<i>Filtro azul</i>':'')+(l.foto?'<i>Fotossensível</i>':'')+(l.dig?'<i>Digital</i>':'')+'</div>'+
+    if(st.det>=0){const l=L[st.det];const m=document.createElement('div');m.className='dx-sheet';m.innerHTML='<img src="'+fotoLente(l)+'" alt=""><h3>'+esc(l.nome)+'</h3><div class="dx-chips" style="margin-bottom:10px"><i>'+TIPON[l.tipo]+'</i>'+(l.idx?'<i>Índice '+l.idx+'</i>':'')+(l.ar?'<i>Antirreflexo</i>':'')+(l.azul?'<i>Filtro azul</i>':'')+(l.foto?'<i>Fotossensível</i>':'')+(l.dig?'<i>Digital</i>':'')+'</div>'+
       '<p style="font-family:var(--f-display,system-ui);font-size:26px;font-weight:700;margin:0 0 6px">'+brl(l.valor||0)+'</p>'+
       '<p class="dx-note" style="margin:0 0 12px">'+(l.tipo==='vs'?'Lente para uma distância só (longe ou perto).':'Uma lente só para longe, meia distância e perto.')+(l.idx&&parseFloat(l.idx)>=1.67?' Índice alto: bem mais fina e leve.':'')+(l.ar?' Antirreflexo: menos brilho e visão noturna melhor.':'')+(l.azul?' Filtro azul: mais conforto nas telas.':'')+(l.foto?' Escurece no sol e clareia em ambientes fechados.':'')+'</p>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap">'+(l.idx?'<button class="dx-btn" data-a="esp">Ver a espessura</button>':'')+(l.tipo!=='vs'?'<button class="dx-btn" data-a="campo">Ver o campo de visão</button>':'')+'<button class="dx-btn g" data-a="fecha">Fechar</button></div>';box.appendChild(m)}}
