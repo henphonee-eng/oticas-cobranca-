@@ -175,11 +175,12 @@ void main(){vec2 px=v*R;vec2 q=(px-LC)/L;float s=pow(abs(q.x),3.)+pow(abs(q.y),3
   else{float far=.5+.44*W,mid=.09+.24*W,nea=.22+.4*W;float m1=smoothstep(.30,.48,ly),m2=smoothstep(.58,.76,ly);float cw=mix(mix(far,mid,m1),nea,m2);
    b=smoothstep(cw,cw+.24,abs(lx));b*=mix(.5,1.,smoothstep(.15,.5,ly));}
   vec2 d=vec2(0.);
-  if(V<.5){d.x+=sign(lx)*b*.006*(.4+ly)*(1.3-W);d.y+=b*.004*abs(lx);}
+  if(V<.5){d.x+=sign(lx)*b*.016*(.4+ly)*(1.3-W);d.y+=b*.011*abs(lx);d+=b*(1.25-W)*vec2(.007*sin(ly*11.+lx*5.),.006*cos(lx*9.+ly*3.));}
   d+=A*b*vec2(sin(ly*16.+t*2.3+lx*6.),cos(lx*12.+ly*5.+t*1.8))*.018;
-  float r=b*(.005+.011*(1.-W*.6));vec3 a=tx(uv+d);
+  float r=b*(.009+.021*(1.-W*.6));vec3 a=tx(uv+d);
   for(int i=0;i<20;i++){float fi=float(i);float an=fi*2.39996;float rr=sqrt((fi+.5)/20.)*r;a+=tx(uv+d+vec2(cos(an),sin(an)*R.x/R.y)*rr);}
-  col=a/21.;col*=1.-.07*smoothstep(.75,1.,s);}
+  col=a/21.;vec2 ca=vec2(sign(lx)*b*.006*(1.25-W),0.);col.r=mix(col.r,tx(uv+d+ca).r,.55*b);col.b=mix(col.b,tx(uv+d-ca).b,.55*b);
+  col=mix(col,col*vec3(1.,.97,.94),.25*b);col*=1.-.07*smoothstep(.75,1.,s);}
  float e=smoothstep(1.,1.+fw*.25,s)*(1.-smoothstep(1.+fw*.75,1.+fw,s));
  col=mix(col,vec3(.11,.13,.18)+.12*smoothstep(.0,1.,-q.y),e);
  gl_FragColor=vec4(col,1.);}`;
@@ -213,7 +214,7 @@ const perfil=id=>PERFIS.find(p=>p.id===id)||PERFIS[2];
 /* ---------- ferramenta: campo de visão (e flutuação) ---------- */
 function montarCampo(box,modo){
   const flut=modo==='flut';
-  const st={px:.5,py:.5,mvq:false,cena:flut?'escada':'escritorio',a:flut?'mf-c':'mf-c',b:flut?'mf-d':'mf-d',cmp:true,video:null,stream:null,img:null,raf:0,t0:performance.now(),sem:true};
+  const st={pos:[[.5,.5],[.5,.5]],mvq:false,cena:flut?'escada':'escritorio',a:flut?'mf-c':'mf-c',b:flut?'mf-d':'mf-d',cmp:true,video:null,stream:null,img:null,raf:0,t0:performance.now(),sem:true};
   const op=opcoesLentes();const nomeOp=v=>{const o=op.base.concat(op.minhas).find(x=>x.v===v);return o?o.n:''};const perfOp=v=>{const o=op.base.concat(op.minhas).find(x=>x.v===v);return perfil(o?o.p:v)};
   const sel=(k)=>'<select class="dx-sel" data-k="'+k+'" aria-label="Lente '+k.toUpperCase()+'">'+'<optgroup label="Tipos de lente">'+op.base.map(o=>'<option value="'+o.v+'"'+(st[k]===o.v?' selected':'')+'>'+esc(o.n)+'</option>').join('')+'</optgroup>'+(op.minhas.length?'<optgroup label="Lentes da ótica">'+op.minhas.map(o=>'<option value="'+o.v+'">'+esc(o.n)+'</option>').join('')+'</optgroup>':'')+'</select>';
   box.innerHTML='<div class="dx-stage"><canvas></canvas><div class="dx-tags"></div></div><div class="dx-ctl">'+
@@ -230,7 +231,7 @@ function montarCampo(box,modo){
     const cmp=flut?st.sem==='cmp':st.cmp;const n=cmp?2:1;const vert=H>W*0.9;const vs=[];const gap=Math.round(6*dpr);
     for(let i=0;i<n;i++){const w=vert||n===1?W:Math.floor((W-gap)/2),h=vert&&n>1?Math.floor((H-gap)/2):H;const x=vert||n===1?0:i*(w+gap),y=vert&&n>1?i*(h+gap):0;
       let p,nome;if(flut){const com=n===2?i===1:st.sem==='com';p=com?{V:0,W:.78,A:.12}:{V:0,W:.2,A:1};nome=com?'Com estabilidade':'Sem estabilidade'}else{const k=i?'b':'a';p=perfOp(st[k]);nome=(n===2?k.toUpperCase()+' · ':'')+nomeOp(st[k])}
-      const lw=Math.min(w*.8,h*.78*1.45),lh=lw/1.45;const cx=Math.max(lw*.42,Math.min(w-lw*.42,st.px*w)),cy=Math.max(lh*.4,Math.min(h-lh*.4,st.py*h));
+      const lw=Math.min(w*.8,h*.78*1.45),lh=lw/1.45;const ps=st.pos[i]||st.pos[0];const cx=Math.max(lw*.42,Math.min(w-lw*.42,ps[0]*w)),cy=Math.max(lh*.4,Math.min(h-lh*.4,ps[1]*h));
       vs.push({x,y,w,h,lw,lh,cx,cy,V:p.V,W:p.W,A:p.A||0,nome,multi:!p.V,dpr})}
     return vs}
   function rotulos(vs){tags.innerHTML=vs.map(o=>{const d=o.dpr,X=o.x/d,Y=o.y/d,w=o.w/d,h=o.h/d,lw=o.lw/d,lh=o.lh/d,cx=o.cx/d,cy=o.cy/d;const lx=X+cx-lw/2+lw*.06;
@@ -256,8 +257,8 @@ function montarCampo(box,modo){
   // a lente acompanha o mouse ou o dedo (como olhar por ela movendo a cabeça); desenha no máximo 1 vez por quadro
   let vsAtual=[];
   function mover(e){const r=cv.getBoundingClientRect();const d=cv.width/(r.width||1);const x=(e.clientX-r.left)*d,y=(e.clientY-r.top)*d;
-    const v=(vsAtual.length?vsAtual:vistas()).find(o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h);if(!v)return;
-    st.px=(x-v.x)/v.w;st.py=(y-v.y)/v.h;if(st.mvq)return;st.mvq=true;
+    const L=vsAtual.length?vsAtual:vistas();const iv=L.findIndex(o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h);if(iv<0)return;const v=L[iv];
+    st.pos[iv]=[(x-v.x)/v.w,(y-v.y)/v.h];if(st.mvq)return;st.mvq=true;
     requestAnimationFrame(()=>{st.mvq=false;const vs=vistas();vsAtual=vs;rotulos(vs);if(st.cena!=='camera'&&!flut&&pronto)G.desenhar(vs,(performance.now()-st.t0)/1000);else if(!st.raf)st.raf=requestAnimationFrame(quadro)})}
   cv.addEventListener('pointermove',mover);cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}mover(e)});
   const ro=new ResizeObserver(()=>{vsAtual=[];redesenhar()});ro.observe(stage);
