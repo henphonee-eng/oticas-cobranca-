@@ -1763,8 +1763,10 @@ const itensTxt=v=>v.itens.map(i=>(i.qtd>1?i.qtd+'x ':'')+i.nome).join(', ');
 const pLabel=(v,p)=>(p.tipo==='entrada'?'Entrada':'Parcela '+p.n+'/'+v.n)+(p.parte===1?' (parcial)':p.parte===2?' (restante)':'');
 const ehCartao=v=>!!v&&v.forma==='Cartão de crédito';
 const cartaoTxt=v=>'Cartão de crédito em '+(v.cartaoN>1?v.cartaoN+'x':'1x')+(v.cartaoParc?' de '+brl(v.cartaoParc):'');
-function pagamentoTxt(v){const c=cfg();if(v&&v.forma==='Boleto')return 'Pagamento por boleto.';if(ehCartao(v))return '\u0000';return c.pix?'Pagamento via Pix. Chave Pix: '+c.pix:'Pagamento via Pix.'}
-function parcelasTxt(v){if(ehCartao(v))return cartaoTxt(v)+(v.aguardando?'':' (pago)');return v.parcelas.map(p=>pLabel(v,p)+': '+brl(p.valor)+' - '+fmtDate(p.venc)+(p.pago?' (pago)':'')).join('\n')}
+// Pix pago de uma vez (sem parcelas): é pagamento à vista, não parcelamento
+const avPix=v=>!!v&&!v.cortesia&&v.forma==='Pix'&&(v.parcelas||[]).length===1&&v.parcelas[0].tipo==='entrada'&&v.parcelas[0].valor>=v.total;
+function pagamentoTxt(v){const c=cfg();if(v&&v.forma==='Boleto')return 'Pagamento por boleto.';if(avPix(v)&&!v.aguardando&&v.parcelas[0].pago)return '\u0000';if(ehCartao(v))return '\u0000';return c.pix?'Pagamento via Pix. Chave Pix: '+c.pix:'Pagamento via Pix.'}
+function parcelasTxt(v){if(ehCartao(v))return cartaoTxt(v)+(v.aguardando?'':' (pago)');if(avPix(v)){const p=v.parcelas[0];return 'À vista no Pix: '+brl(v.total)+(p.pago?' - pago em '+fmtDate(p.pagoEm||p.venc):'')}return v.parcelas.map(p=>pLabel(v,p)+': '+brl(p.valor)+' - '+fmtDate(p.venc)+(p.pago?' (pago)':'')).join('\n')}
 function ctx(v,p,cli){
   const c=cli||(v&&S.clientes[v.clienteId])||{};const o={cliente:firstName(c.nome),otica:cfg().nome,pix:cfg().pix};
   if(v){o.itens=v.itens.map(i=>'• '+(i.qtd>1?i.qtd+'x ':'')+i.nome).join('\n');o.total=brl(v.total);o.entrada=(v.entrada>0&&v.entrada<v.total&&!ehCartao(v))?brl(v.entrada):'\u0000';o.resumo=parcelasTxt(v);{const ps=v.parcelas.filter(x=>x.tipo==='parcela'),n=v.n||ps.length;o.restante=(!ehCartao(v)&&ps.length)?'🧾 Resta '+brl(v.saldo||ps.reduce((s,x)=>s+x.valor,0))+' dividido em '+n+'x de '+brl(ps[0].valorOrig||ps[0].valor):'\u0000'}o.pagamento=pagamentoTxt(v);o.forma=v.forma;o.valores='💰 Valor total: '+brl(v.total)+(v.entrada>0&&v.entrada<v.total&&!ehCartao(v)?'\n💵 Entrada: '+brl(v.entrada):'');o.data_pagamento=v.pagarEm?fmtDate(v.pagarEm).slice(0,5):'';if(ehCartao(v))o.entrada='\u0000'}
@@ -3316,7 +3318,7 @@ function pdfBlob(v){
   v.parcelas.forEach(p=>{need(7);const st=pStatus(p);T(pLabel(v,p),M+2,y);T(fmtDate(p.venc),80,y);T(brl(p.valor),128,y,{align:'right'});
     if(st==='pago'){doc.setTextColor(23,112,63);T('Pago em '+fmtDate(p.pagoEm),140,y)}else if(st==='atraso'){doc.setTextColor(179,38,30);T('Em atraso',140,y)}else{doc.setTextColor(110,125,130);T('Em aberto',140,y)}
     doc.setTextColor(30,40,44);y+=5.5;doc.setDrawColor(228,236,238);doc.line(M,y-3.5,R,y-3.5)});
-  y+=5;section('Pagamento');kv('Parcelas via',v.forma);if(ehCartao(v))kv('No cartão',(v.cartaoN||1)+'x'+(v.cartaoParc?' de '+brl(v.cartaoParc):''));if(v.forma==='Pix')kv('Chave Pix',c.pix);kv('Observações',v.obs);
+  y+=5;section('Pagamento');if(avPix(v))kv('Forma','À vista no Pix');else kv('Parcelas via',v.forma);if(ehCartao(v))kv('No cartão',(v.cartaoN||1)+'x'+(v.cartaoParc?' de '+brl(v.cartaoParc):''));if(v.forma==='Pix')kv('Chave Pix',c.pix);kv('Observações',v.obs);
   const pages=doc.getNumberOfPages();
   for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(130,142,146);T(c.nome+' - gerado em '+fmtDate(todayStr())+' - página '+i+' de '+pages,W/2,290,{align:'center'})}
   return doc.output('blob');
@@ -4329,7 +4331,8 @@ function waResumo(v,auto){
   if(!waOn())return false;const c=S.clientes[v.clienteId];if(!c||!c.whatsapp)return false;
   if(v.cortesia&&!v.aguardando){if(auto&&waModo('agradecimento')==='off')return false;return waEnq('agradecimento',c,fillTpl(tpl('cortesia'),ctx(v,null,c)),'cort:'+v.id)}
   const tp=v.aguardando?'orcamento':'venda';if(auto&&waModo(tp)==='off')return false;
-  return waEnq(tp,c,fillTpl(tpl(tp),ctx(v,null,c)),(v.aguardando?'orc:':'vnd:')+v.id+':'+v.total);
+  let txt=fillTpl(tpl(tp),ctx(v,null,c));if(avPix(v)||ehCartao(v))txt=txt.replace('📅 Parcelas:','💳 Pagamento:');
+  return waEnq(tp,c,txt,(v.aguardando?'orc:':'vnd:')+v.id+':'+v.total);
 }
 const waModo=t=>waDoc().modo[t]||(String(t).indexOf('exame_')===0||String(t).indexOf('orc_')===0?'auto':'aprovar');
 function premWaHook(ev,v,p,c){
