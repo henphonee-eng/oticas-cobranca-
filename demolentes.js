@@ -149,8 +149,12 @@ function cenaEscada(){const c=document.createElement('canvas');c.width=1600;c.he
   g.strokeStyle='#C9CED6';g.lineWidth=14;g.beginPath();g.moveTo(560,0);g.lineTo(40,1200);g.moveTo(1040,0);g.lineTo(1560,1200);g.stroke();
   g.strokeStyle='#5B6370';g.lineWidth=4;for(let i=0;i<9;i++){const t=i/8;g.beginPath();g.moveTo(560-520*t,1200*t);g.lineTo(560-520*t,1200*t+120);g.moveTo(1040+520*t,1200*t);g.lineTo(1040+520*t,1200*t+120);g.stroke()}
   return c}
-const CENAS={};
-function cena(k){if(!CENAS[k])CENAS[k]=k==='rua'?cenaRua():k==='escada'?cenaEscada():cenaEscritorio();return CENAS[k]}
+const CENAS={},FOTOS={};
+// foto real da cena (em /lentes/cenas); enquanto carrega, usa o desenho
+function cena(k,cb){const f=FOTOS[k];if(f&&f.ok)return f.img;
+  if(!f){const im=new Image();const o=FOTOS[k]={img:im,ok:false,cbs:[]};im.onload=()=>{o.ok=true;o.cbs.splice(0).forEach(fn=>{try{fn()}catch(e){}})};im.src='/lentes/cenas/'+k+'.jpg'}
+  if(cb)FOTOS[k].cbs.push(cb);
+  if(!CENAS[k])CENAS[k]=k==='rua'?cenaRua():k==='escada'?cenaEscada():cenaEscritorio();return CENAS[k]}
 
 /* ---------- WebGL: lente com zonas nítidas e borradas ---------- */
 const VS='attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
@@ -219,7 +223,7 @@ function montarCampo(box,modo){
   const cv=$('canvas',box),stage=$('.dx-stage',box),tags=$('.dx-tags',box);let G=null;
   try{G=glCriar(cv)}catch(e){G=null}
   if(!G){stage.insertAdjacentHTML('beforeend','<div class="dx-msg">Este aparelho não consegue mostrar a simulação (WebGL desligado). Tente no Chrome ou Safari atualizado.</div>');return ()=>{}}
-  const fonte=()=>st.cena==='camera'?st.video:st.cena==='foto'?st.img:cena(st.cena);
+  let vivo=true;const fonte=()=>st.cena==='camera'?st.video:st.cena==='foto'?st.img:cena(st.cena,()=>{if(vivo)redesenhar(true)});
   function vistas(){const dpr=Math.min(2,window.devicePixelRatio||1);const W=Math.round(stage.clientWidth*dpr),H=Math.round(stage.clientHeight*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
     const cmp=flut?st.sem==='cmp':st.cmp;const n=cmp?2:1;const vert=H>W*0.9;const vs=[];const gap=Math.round(6*dpr);
     for(let i=0;i<n;i++){const w=vert||n===1?W:Math.floor((W-gap)/2),h=vert&&n>1?Math.floor((H-gap)/2):H;const x=vert||n===1?0:i*(w+gap),y=vert&&n>1?i*(h+gap):0;
@@ -248,7 +252,7 @@ function montarCampo(box,modo){
     else if(t.type==='file'&&t.files[0]){const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);st.img=c;pararCam();st.cena='foto';marcar();redesenhar(true)};im.src=URL.createObjectURL(t.files[0]);t.value=''}});
   const ro=new ResizeObserver(()=>redesenhar());ro.observe(stage);
   marcar();redesenhar(true);
-  return ()=>{cancelAnimationFrame(st.raf);ro.disconnect();pararCam()}}
+  return ()=>{vivo=false;cancelAnimationFrame(st.raf);ro.disconnect();pararCam()}}
 
 /* ---------- ferramenta: espessura e olhar ---------- */
 const INDICES=[['1.50','1.50'],['1.53','1.53 Trivex'],['1.56','1.56'],['1.59','1.59 Policarb.'],['1.61','1.61'],['1.67','1.67'],['1.74','1.74']];
@@ -301,9 +305,7 @@ function montarEspessura(box,pre){
     if(st.arm)s+='<path d="M'+(-ox+st.aro/2-1)+' '+(top*.55)+' Q0 '+(top*.9)+' '+(ox-st.aro/2+1)+' '+(top*.55)+'" fill="none" stroke="#2A3142" stroke-width="2.4"/>';
     s+=olhar?'':rot(-ox,bot+9,'A · '+st.a)+rot(ox,bot+9,'B · '+st.b,4.2,'#7CC8FF');
     return '<svg viewBox="'+(-W/2)+' '+(top-8)+' '+W+' '+(bot-top+22)+'" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%">'+defs+s+'</svg>'}
-  function rostoSvg(){const k=st.aro/52;return '<g><rect x="-120" y="-80" width="240" height="170" fill="#2B3650"/><ellipse cx="0" cy="22" rx="'+(58*k+2)+'" ry="78" fill="url(#dxsk)"/><path d="M'+(-60*k)+' -20 Q'+(-62*k)+' -62 0 -64 Q'+(62*k)+' -62 '+(60*k)+' -20 Q'+(52*k)+' -40 20 -42 Q0 -36 -22 -42 Q'+(-52*k)+' -40 '+(-60*k)+' -20Z" fill="#3B2A20"/>'+
-    [-1,1].map(sd=>{const x=sd*31;return '<path d="M'+(x-15)+' -16 Q'+x+' -23 '+(x+15)+' -16" stroke="#5A3A28" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M'+(x-14)+' 0 Q'+x+' -10 '+(x+14)+' 0 Q'+x+' 8 '+(x-14)+' 0Z" fill="#FBF7F2"/><circle cx="'+x+'" cy="-1" r="5.4" fill="#6B4A2E"/><circle cx="'+x+'" cy="-1" r="2.4" fill="#14100C"/><circle cx="'+(x+1.6)+'" cy="-2.8" r="1" fill="#fff"/><path d="M'+(x-14)+' 0 Q'+x+' -10 '+(x+14)+' 0" stroke="#3A271B" stroke-width="1.1" fill="none"/>'}).join('')+
-    '<path d="M-4 -4 Q-6 18 -9 26 Q0 31 9 26 Q6 18 4 -4" fill="#D7A283" opacity=".7"/></g>'}
+  function rostoSvg(){return '<g><rect x="-130" y="-90" width="260" height="190" fill="#CFD2D6"/><image href="/lentes/cenas/rosto.jpg" x="-118.5" y="-58.4" width="237.4" height="158.3" preserveAspectRatio="none"/></g>'}
   function silhueta(R,eixo){// espessura máxima ao longo de x (vista de cima) ou y (perfil)
     const E=[R.A,R.B],out=[];E.forEach((Ee,j)=>{const xs=R.pts.map(p=>p[eixo]);const lo=Math.min(...xs),hi=Math.max(...xs);const arr=[];for(let u=lo;u<=hi+1e-6;u+=(hi-lo)/60){let m=0;for(let w=-40;w<=40;w+=.8){const x=eixo?w:u,y=eixo?u:w;if(dentro(R.pts,x,y))m=Math.max(m,Ee.t(x,y))}arr.push([u,m||Ee.min])}out.push(arr)});return out}
   function curva(arr,ox,flip,Rb,yb,ex){ex=ex||1;// frente curva com base e trás = frente + espessura (vista em corte/silhueta)
