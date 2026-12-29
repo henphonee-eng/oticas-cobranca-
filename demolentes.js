@@ -24,7 +24,7 @@ const CSS=`
 .dx-body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 .dx-stage{flex:1;min-height:0;position:relative;overflow:hidden;background:#0B1222}
 .dx-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.dx-ctl{flex:none;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;background:#0A1121;border-top:1px solid rgba(255,255,255,.08);max-height:46vh;overflow-y:auto}
+.dx-ctl{grid-auto-rows:max-content;flex:none;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;background:#0A1121;border-top:1px solid rgba(255,255,255,.08);max-height:46vh;overflow-y:auto}
 .dx-row{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
 .dx-row::-webkit-scrollbar{display:none}
 .dx-lb{flex:none;font-size:12px;color:#9DB0D3;min-width:58px}
@@ -77,6 +77,7 @@ const CSS=`
 .dx-inp{width:76px;min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#111B31;color:#fff;font:inherit;font-size:16px;text-align:center}
 .dx :focus-visible{outline:2px solid #4AB0F5;outline-offset:2px}
 @media (min-width:900px){.dx-ctl{max-height:none}}
+@media (max-width:899px){.dx-m3 .dx-ctl{max-height:30vh}}
 `;
 
 /* ---------- cenas desenhadas (sem baixar nada) ---------- */
@@ -201,12 +202,12 @@ function glCriar(cv){const gl=cv.getContext('webgl',{antialias:false,preserveDra
 const PERFIS=[
   {id:'vs-c',n:'Visão simples comum',V:1,W:.35,d:'Nítida no centro, perde um pouco de foco nas bordas.'},
   {id:'vs-d',n:'Visão simples digital',V:1,W:1,d:'Nítida de ponta a ponta.'},
-  {id:'mf-c',n:'Multifocal convencional',V:0,W:.12,d:'Corredor estreito: precisa virar a cabeça para enxergar dos lados.'},
-  {id:'mf-s',n:'Multifocal semi digital',V:0,W:.42,d:'Corredor mais largo e adaptação mais fácil.'},
-  {id:'mf-d',n:'Multifocal digital free form',V:0,W:.68,d:'Campos amplos para longe, meia distância e perto.'},
+  {id:'mf-c',n:'Popular (convencional)',V:0,W:.12,d:'Corredor estreito e muita distorção nas laterais: para ver dos lados, precisa virar a cabeça.'},
+  {id:'mf-s',n:'Semi digital (Haytek, Perego)',V:0,W:.42,d:'Corredor mais largo e menos distorção lateral, com adaptação mais fácil.'},
+  {id:'mf-d',n:'Digital free form (StarVison)',V:0,W:.68,d:'Feita no grau de cada olho: campos amplos para longe, meia distância e perto, e quase sem distorção nas laterais.'},
   {id:'mf-p',n:'Multifocal digital premium',V:0,W:.9,d:'Os campos mais amplos e a adaptação mais rápida.'}];
 function perfilDaLente(l){const n=(l.nome+' '+(l.tipo||'')).toUpperCase();const multi=/MULT|PROGRESS|BIFOC|OCUPAC/.test(n);
-  const prem=/PREMIUM|XR|PHYSIO|SMART|INFINIT|UNIQUE|X SERIES|ELITE|TOP/.test(n),dig=/DIGITAL|FREE ?FORM|STARVIS|STARVIS|STAR VIS/.test(n),semi=/SEMI|E?SPACE|KODAK|PRECISE|NETWORK/.test(n),pop=/POL[UI]LAR|POPULAR|CONVENC/.test(n);
+  const prem=/PREMIUM|XR|PHYSIO|SMART|INFINIT|UNIQUE|X SERIES|ELITE|TOP/.test(n),dig=/DIGITAL|FREE ?FORM|STARVIS|STARVIS|STAR VIS/.test(n),semi=/SEMI|E?SPACE|KODAK|PRECISE|NETWORK|HAYTE[KC]|PEREGO|RAYTE[KC]/.test(n),pop=/POL[UI]LAR|POPULAR|CONVENC/.test(n);
   if(!multi)return dig||prem?'vs-d':'vs-c';return prem?'mf-p':semi&&!dig?'mf-s':dig?'mf-d':pop?'mf-c':'mf-c'}
 function opcoesLentes(){const base=PERFIS.map(p=>({v:p.id,n:p.n,p:p.id}));const minhas=(CTX.lentes||[]).map((l,i)=>({v:'l'+i,n:l.nome,p:perfilDaLente(l)}));return {base,minhas}}
 const perfil=id=>PERFIS.find(p=>p.id===id)||PERFIS[2];
@@ -214,23 +215,23 @@ const perfil=id=>PERFIS.find(p=>p.id===id)||PERFIS[2];
 /* ---------- ferramenta: campo de visão (e flutuação) ---------- */
 function montarCampo(box,modo){
   const flut=modo==='flut';
-  const st={pos:[[.5,.5],[.5,.5]],mvq:false,cena:flut?'escada':'escritorio',a:flut?'mf-c':'mf-c',b:flut?'mf-d':'mf-d',cmp:true,video:null,stream:null,img:null,raf:0,t0:performance.now(),sem:true};
+  const st={pos:[[.5,.5],[.5,.5],[.5,.5]],mvq:false,cena:flut?'escada':'escritorio',a:'mf-c',b:flut?'mf-d':'mf-s',c:'mf-d',m:3,video:null,stream:null,img:null,raf:0,t0:performance.now(),sem:true};
   const op=opcoesLentes();const nomeOp=v=>{const o=op.base.concat(op.minhas).find(x=>x.v===v);return o?o.n:''};const perfOp=v=>{const o=op.base.concat(op.minhas).find(x=>x.v===v);return perfil(o?o.p:v)};
   const sel=(k)=>'<select class="dx-sel" data-k="'+k+'" aria-label="Lente '+k.toUpperCase()+'">'+'<optgroup label="Tipos de lente">'+op.base.map(o=>'<option value="'+o.v+'"'+(st[k]===o.v?' selected':'')+'>'+esc(o.n)+'</option>').join('')+'</optgroup>'+(op.minhas.length?'<optgroup label="Lentes da ótica">'+op.minhas.map(o=>'<option value="'+o.v+'">'+esc(o.n)+'</option>').join('')+'</optgroup>':'')+'</select>';
   box.innerHTML='<div class="dx-stage"><canvas></canvas><div class="dx-tags"></div></div><div class="dx-ctl">'+
     (flut?'<p class="dx-note">Mostre ao cliente a sensação de “chão andando” nas laterais da lente. A imagem balança como quando a pessoa caminha.</p><div class="dx-row"><button class="dx-ch" data-f="sem">Sem estabilidade</button><button class="dx-ch" data-f="com">Com estabilidade</button><button class="dx-ch" data-f="cmp">Comparar as duas</button></div>'+
       '<div class="dx-row"><span class="dx-lb">Cenário</span><button class="dx-ch" data-c="escada">Escada</button><button class="dx-ch" data-c="rua">Rua</button><button class="dx-ch" data-c="camera">Câmera</button></div>'
     :'<div class="dx-row"><span class="dx-lb">Cenário</span><button class="dx-ch" data-c="escritorio">Escritório</button><button class="dx-ch" data-c="rua">Rua</button><button class="dx-ch" data-c="camera">Câmera ao vivo</button><button class="dx-ch" data-c="foto">Foto</button><input type="file" accept="image/*" hidden></div>'+
-      '<div class="dx-row"><span class="dx-lb">Lente A</span>'+sel('a')+'</div><div class="dx-row dx-rb"><span class="dx-lb">Lente B</span>'+sel('b')+'</div>'+
-      '<p class="dx-note">Passe o dedo ou o mouse na imagem para mover a lente e ver onde fica nítido.</p><div class="dx-row"><button class="dx-ch" data-m="1">Só a lente A</button><button class="dx-ch" data-m="2">Comparar A e B</button></div><p class="dx-note dx-desc"></p>')+'</div>';
+      '<div class="dx-row"><span class="dx-lb">Lente A</span>'+sel('a')+'</div><div class="dx-row dx-rb"><span class="dx-lb">Lente B</span>'+sel('b')+'</div><div class="dx-row dx-rc"><span class="dx-lb">Lente C</span>'+sel('c')+'</div>'+
+      '<p class="dx-note">Passe o dedo ou o mouse na imagem para mover a lente e ver onde fica nítido.</p><div class="dx-row"><button class="dx-ch" data-m="1">Só a lente A</button><button class="dx-ch" data-m="2">Comparar A e B</button><button class="dx-ch" data-m="3">Comparar as 3</button></div><p class="dx-note dx-desc"></p>')+'</div>';
   const cv=$('canvas',box),stage=$('.dx-stage',box),tags=$('.dx-tags',box);let G=null;
   try{G=glCriar(cv)}catch(e){G=null}
   if(!G){stage.insertAdjacentHTML('beforeend','<div class="dx-msg">Este aparelho não consegue mostrar a simulação (WebGL desligado). Tente no Chrome ou Safari atualizado.</div>');return ()=>{}}
   let vivo=true;const fonte=()=>st.cena==='camera'?st.video:st.cena==='foto'?st.img:cena(st.cena,()=>{if(vivo)redesenhar(true)});
   function vistas(){const dpr=Math.min(1.5,window.devicePixelRatio||1);const W=Math.round(stage.clientWidth*dpr),H=Math.round(stage.clientHeight*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
-    const cmp=flut?st.sem==='cmp':st.cmp;const n=cmp?2:1;const vert=H>W*0.9;const vs=[];const gap=Math.round(6*dpr);
-    for(let i=0;i<n;i++){const w=vert||n===1?W:Math.floor((W-gap)/2),h=vert&&n>1?Math.floor((H-gap)/2):H;const x=vert||n===1?0:i*(w+gap),y=vert&&n>1?i*(h+gap):0;
-      let p,nome;if(flut){const com=n===2?i===1:st.sem==='com';p=com?{V:0,W:.78,A:.12}:{V:0,W:.2,A:1};nome=com?'Com estabilidade':'Sem estabilidade'}else{const k=i?'b':'a';p=perfOp(st[k]);nome=(n===2?k.toUpperCase()+' · ':'')+nomeOp(st[k])}
+    const n=flut?(st.sem==='cmp'?2:1):st.m;const vert=H>W*0.9;const vs=[];const gap=Math.round(6*dpr);
+    for(let i=0;i<n;i++){const w=vert||n===1?W:Math.floor((W-gap*(n-1))/n),h=vert&&n>1?Math.floor((H-gap*(n-1))/n):H;const x=vert||n===1?0:i*(w+gap),y=vert&&n>1?i*(h+gap):0;
+      let p,nome;if(flut){const com=n===2?i===1:st.sem==='com';p=com?{V:0,W:.78,A:.12}:{V:0,W:.2,A:1};nome=com?'Com estabilidade':'Sem estabilidade'}else{const k='abc'[i];p=perfOp(st[k]);nome=(n>1?k.toUpperCase()+' · ':'')+nomeOp(st[k])}
       const lw=Math.min(w*.8,h*.78*1.45),lh=lw/1.45;const ps=st.pos[i]||st.pos[0];const cx=Math.max(lw*.42,Math.min(w-lw*.42,ps[0]*w)),cy=Math.max(lh*.4,Math.min(h-lh*.4,ps[1]*h));
       vs.push({x,y,w,h,lw,lh,cx,cy,V:p.V,W:p.W,A:p.A||0,nome,multi:!p.V,dpr})}
     return vs}
@@ -245,12 +246,14 @@ function montarCampo(box,modo){
   async function abrirCam(){pararCam();try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});st.stream=s;const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.srcObject=s;await v.play();st.video=v;redesenhar(true)}
     catch(e){st.cena=flut?'escada':'escritorio';marcar();redesenhar(true);aviso('Não consegui abrir a câmera. Libere o acesso à câmera para este site.')}}
   function aviso(t){const m=document.createElement('div');m.className='dx-tag';m.style.cssText='left:50%;top:50%;transform:translate(-50%,-50%);white-space:normal;text-align:center;max-width:80%;padding:10px 14px';m.textContent=t;stage.appendChild(m);setTimeout(()=>m.remove(),3500)}
-  function marcar(){$$('[data-c]',box).forEach(b=>b.classList.toggle('on',b.dataset.c===st.cena));$$('[data-m]',box).forEach(b=>b.classList.toggle('on',(b.dataset.m==='2')===st.cmp));$$('[data-f]',box).forEach(b=>b.classList.toggle('on',b.dataset.f===st.sem));
-    const rb=$('.dx-rb',box);if(rb)rb.style.display=st.cmp?'':'none';const d=$('.dx-desc',box);if(d){const a=perfOp(st.a),b=perfOp(st.b);d.textContent=st.cmp?'A: '+a.d+' B: '+b.d:a.d}}
+  function marcar(){$$('[data-c]',box).forEach(b=>b.classList.toggle('on',b.dataset.c===st.cena));$$('[data-m]',box).forEach(b=>b.classList.toggle('on',+b.dataset.m===st.m));$$('[data-f]',box).forEach(b=>b.classList.toggle('on',b.dataset.f===st.sem));
+    box.classList.toggle('dx-m3',!flut&&st.m===3);
+    const rb=$('.dx-rb',box);if(rb)rb.style.display=st.m>=2?'':'none';const rc=$('.dx-rc',box);if(rc)rc.style.display=st.m===3?'':'none';
+    const d=$('.dx-desc',box);if(d){d.innerHTML=['a','b','c'].slice(0,st.m).map(k=>(st.m>1?'<b>'+k.toUpperCase()+':</b> ':'')+esc(perfOp(st[k]).d)).join('<br>')}}
   if(flut)st.sem='cmp';
   box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.c){const c=b.dataset.c;if(c==='foto'){$('input[type=file]',box).click();return}pararCam();st.cena=c;marcar();if(c==='camera')abrirCam();else redesenhar(true)}
-    else if(b.dataset.m){st.cmp=b.dataset.m==='2';marcar();redesenhar()}
+    else if(b.dataset.m){st.m=+b.dataset.m;vsAtual=[];marcar();redesenhar()}
     else if(b.dataset.f){st.sem=b.dataset.f;marcar();redesenhar()}});
   box.addEventListener('change',e=>{const t=e.target;if(t.dataset.k){st[t.dataset.k]=t.value;marcar();redesenhar()}
     else if(t.type==='file'&&t.files[0]){const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);st.img=c;pararCam();st.cena='foto';marcar();redesenhar(true)};im.src=URL.createObjectURL(t.files[0]);t.value=''}});
