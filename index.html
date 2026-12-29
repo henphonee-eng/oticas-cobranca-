@@ -2583,7 +2583,7 @@ function viewDemoLentes(){
 function dxCtx(){return {lentes:sortedLentes().filter(l=>l&&l.nome).map(l=>({nome:l.nome,tipo:l.tipo||'',valor:+l.valor||0})),tratamentos:DL.map(d=>({k:d.k,n:d.n,pos:d.pos})),abrirTratamento:k=>dlOpen(k)}}
 let DX_CARREGANDO=false;
 function dxOpen(k){if(window.DLX){window.DLX.abrir(k,dxCtx());return}if(DX_CARREGANDO)return;DX_CARREGANDO=true;
-  const s=document.createElement('script');s.src='/demolentes.js?v=7';s.charset='utf-8';s.onload=()=>{DX_CARREGANDO=false;window.DLX.abrir(k,dxCtx())};s.onerror=()=>{DX_CARREGANDO=false;toast('Não consegui abrir a demonstração. Verifique a internet.')};document.head.appendChild(s)}
+  const s=document.createElement('script');s.src='/demolentes.js?v=8';s.charset='utf-8';s.onload=()=>{DX_CARREGANDO=false;window.DLX.abrir(k,dxCtx())};s.onerror=()=>{DX_CARREGANDO=false;toast('Não consegui abrir a demonstração. Verifique a internet.')};document.head.appendChild(s)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="dxopen"]');if(b){e.preventDefault();dxOpen(b.dataset.k)}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="dlopen"]');if(b){e.preventDefault();dlOpen(b.dataset.k)}});
 let DLEL=null;

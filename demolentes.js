@@ -367,67 +367,76 @@ function montarEspessura(box,pre){
 
 /* ---------- ferramenta: medir DNP (pupilômetro pela foto) ---------- */
 function montarDNP(box){
-  const st={feitos:new Set(),img:null,ref:'arm',aro:52,alt:true,ativo:0,z:1,ox:0,oy:0,pts:null,drag:-1,ptr:new Map(),pinch:null,lupa:null};
-  const NOMES=[['pd','Pupila do olho direito','#4AB0F5'],['pe','Pupila do olho esquerdo','#4AB0F5'],['nz','Centro do nariz (ponte)','#FFD166'],['r1','','#FF7AA2'],['r2','','#FF7AA2'],['bd','Borda de baixo da lente direita','#7EE081'],['be','Borda de baixo da lente esquerda','#7EE081']];
-  const nomeRef=i=>st.ref==='arm'?(i===3?'Lente direita: lado de fora':'Lente direita: lado do nariz'):(i===3?'Cartão: lado esquerdo':'Cartão: lado direito');
-  const nome=i=>NOMES[i][1]||nomeRef(i);
-  const usados=()=>NOMES.map((n,i)=>i).filter(i=>st.alt||i<5);
-  box.innerHTML='<div class="dx-stage"><canvas></canvas><div class="dx-msg dx-vazio"><div style="display:grid;gap:12px;justify-items:center;max-width:340px"><b style="font-size:18px">Medir a DNP pela foto</b><span class="dx-note">Tire uma foto de frente, com o cliente olhando para a câmera, a uns 40 cm. Para ter a medida em milímetros, use a armação (largura da lente) ou um cartão de banco encostado na testa.</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="dx-btn" data-a="cam">Tirar foto</button><button class="dx-btn g" data-a="gal">Escolher da galeria</button></div><span class="dx-note">A foto fica só neste aparelho.</span></div></div></div>'+
-    '<div class="dx-ctl"><div class="dx-row"><span class="dx-lb">Medida</span><button class="dx-ch" data-r="arm">Com a armação</button><button class="dx-ch" data-r="cart">Cartão na testa</button></div><div class="dx-row dx-aro"><span class="dx-lb">Aro (mm)</span><input class="dx-inp" type="number" inputmode="decimal" min="35" max="70" step="0.5" aria-label="Largura da lente da armação em mm"><span class="dx-note">É o primeiro número gravado na haste. Ex.: 52□18 = 52 mm.</span></div>'+
-    '<div class="dx-row dx-pts"></div><p class="dx-note dx-dica"></p><div class="dx-res"></div>'+
-    '<div class="dx-row"><button class="dx-ch" data-a="alt">Medir altura (multifocal)</button><button class="dx-ch" data-a="nova">Nova foto</button><button class="dx-ch" data-a="zm">Zoom +</button><button class="dx-ch" data-a="zn">Zoom −</button><button class="dx-btn" data-a="cp" style="min-height:38px">Copiar medidas</button></div>'+
-    '<input type="file" accept="image/*" capture="environment" hidden data-in="cam"><input type="file" accept="image/*" hidden data-in="gal"></div>';
-  const cv=$('canvas',box),stage=$('.dx-stage',box),g=cv.getContext('2d');let dpr=1;
-  function iniciaPts(){const W=st.img.width,H=st.img.height;st.pts=[[.38,.45],[.62,.45],[.5,.47],st.ref==='arm'?[.22,.45]:[.36,.17],st.ref==='arm'?[.46,.45]:[.64,.17],[.38,.6],[.62,.6]].map(p=>[p[0]*W,p[1]*H]);st.ativo=0;st.feitos=new Set();encaixa()}
-  function encaixa(){const W=stage.clientWidth,H=stage.clientHeight;const s=Math.min(W/st.img.width,H/st.img.height);st.z=1;st.base=s;st.ox=(W-st.img.width*s)/2;st.oy=(H-st.img.height*s)/2}
-  const esc2=()=>st.base*st.z;
-  const aTela=p=>[st.ox+p[0]*esc2(),st.oy+p[1]*esc2()],aImg=(x,y)=>[(x-st.ox)/esc2(),(y-st.oy)/esc2()];
-  function medidas(){if(!st.pts)return null;const p=st.pts;const refmm=st.ref==='arm'?st.aro:85.6;const dpx=Math.abs(p[4][0]-p[3][0]);if(dpx<5||!refmm)return null;const k=refmm/dpx;
-    const od=Math.abs(p[2][0]-p[0][0])*k,oe=Math.abs(p[1][0]-p[2][0])*k;const r={od,oe,dp:od+oe};if(st.alt){r.ad=Math.abs(p[5][1]-p[0][1])*k;r.ae=Math.abs(p[6][1]-p[1][1])*k}return r}
+  // passo a passo: foto -> referência -> um ponto por vez -> resultado
+  const st={img:null,ref:'arm',aro:52,alt:false,i:0,pts:{},z:1,base:1,ox:0,oy:0,ptr:new Map(),pinch:null,drag:null,lupa:null};
+  const P={pd:['Pupila do olho direito','#4AB0F5','Toque bem no centro da pupila do olho direito do cliente. Na foto, é o olho que fica do lado esquerdo.'],
+    pe:['Pupila do olho esquerdo','#4AB0F5','Agora toque no centro da pupila do olho esquerdo do cliente (lado direito da foto).'],
+    nz:['Centro do nariz','#FFD166','Confira o ponto amarelo: ele deve ficar no meio do nariz, entre os olhos. Arraste se precisar.'],
+    r1:['',  '#FF7AA2',''],r2:['','#FF7AA2',''],
+    bd:['Borda de baixo da lente direita','#7EE081','Toque na borda de baixo da lente, logo abaixo da pupila do olho direito.'],
+    be:['Borda de baixo da lente esquerda','#7EE081','Toque na borda de baixo da lente, logo abaixo da pupila do olho esquerdo.']};
+  const refTxt=k=>st.ref==='arm'?(k==='r1'?['Lado de fora da lente direita','Toque na borda de fora da lente direita da armação (a ponta mais à esquerda da lente, na foto).']:['Lado do nariz da lente direita','Toque na borda da mesma lente do lado do nariz (a ponta mais à direita dela).'])
+    :(k==='r1'?['Ponta esquerda do cartão','Toque na ponta esquerda do cartão que está na testa.']:['Ponta direita do cartão','Toque na ponta direita do cartão.']);
+  const nome=k=>k==='r1'||k==='r2'?refTxt(k)[0]:P[k][0],dica=k=>k==='r1'||k==='r2'?refTxt(k)[1]:P[k][2];
+  const passos=()=>['foto','ref','pd','pe','nz','r1','r2'].concat(st.alt?['bd','be']:[]).concat(['fim']);
+  const cur=()=>passos()[st.i];
+  box.innerHTML='<div class="dx-stage"><canvas></canvas><div class="dx-zm" style="position:absolute;right:10px;top:10px;display:none;flex-direction:column;gap:6px;z-index:2"><button class="dx-x" data-z="1" aria-label="Aproximar" style="width:44px;height:44px;font-size:22px">+</button><button class="dx-x" data-z="-1" aria-label="Afastar" style="width:44px;height:44px;font-size:22px">−</button><button class="dx-x" data-z="0" aria-label="Ver a foto inteira" style="width:44px;height:44px;font-size:15px">⤢</button></div></div>'+
+    '<div class="dx-ctl dx-dnp"></div><input type="file" accept="image/*" capture="environment" hidden data-in="cam"><input type="file" accept="image/*" hidden data-in="gal">';
+  const cv=$('canvas',box),stage=$('.dx-stage',box),ctl=$('.dx-dnp',box),g=cv.getContext('2d');
+  const sc=()=>st.base*st.z,aTela=p=>[st.ox+p[0]*sc(),st.oy+p[1]*sc()],aImg=(x,y)=>[(x-st.ox)/sc(),(y-st.oy)/sc()];
+  function encaixa(){if(!st.img)return;const W=stage.clientWidth,H=stage.clientHeight;st.base=Math.min(W/st.img.width,H/st.img.height);st.z=1;st.ox=(W-st.img.width*st.base)/2;st.oy=(H-st.img.height*st.base)/2}
+  function zoomEm(px,py,f){const ip=aImg(px,py);st.z=Math.max(1,Math.min(8,st.z*f));st.ox=px-ip[0]*sc();st.oy=py-ip[1]*sc();if(st.z===1)encaixa()}
+  function medidas(){const p=st.pts;if(!p.pd||!p.pe||!p.nz||!p.r1||!p.r2)return null;const dpx=Math.abs(p.r2[0]-p.r1[0]);if(dpx<5)return null;const k=(st.ref==='arm'?st.aro:85.6)/dpx;
+    const r={od:Math.abs(p.nz[0]-p.pd[0])*k,oe:Math.abs(p.pe[0]-p.nz[0])*k};r.dp=r.od+r.oe;if(st.alt&&p.bd&&p.be){r.ad=Math.abs(p.bd[1]-p.pd[1])*k;r.ae=Math.abs(p.be[1]-p.pe[1])*k}return r}
   const meio=v=>num(Math.round(v*2)/2,1);
-  function pinta(){const W=stage.clientWidth,H=stage.clientHeight;dpr=Math.min(2,window.devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
-    $('.dx-vazio',box).style.display=st.img?'none':'';
-    $$('[data-r]',box).forEach(b=>b.classList.toggle('on',b.dataset.r===st.ref));$('.dx-aro',box).style.display=st.ref==='arm'?'flex':'none';$('[data-a=alt]',box).classList.toggle('on',st.alt);
-    const inp=$('.dx-inp',box);if(document.activeElement!==inp)inp.value=st.aro;
-    $('.dx-pts',box).innerHTML=st.img?usados().map(i=>'<button class="dx-ch'+(i===st.ativo?' on':'')+'" data-p="'+i+'">'+(st.feitos.has(i)?'✓ ':'')+'<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+NOMES[i][2]+';margin-right:6px"></span>'+esc(nome(i))+'</button>').join(''):'';
-    $('.dx-dica',box).textContent=st.img?'Toque na foto para colocar: '+nome(st.ativo)+'. Arraste os pontos para acertar; use o zoom ou dois dedos para ampliar.':'';
-    const falta=usados().filter(i=>!st.feitos.has(i));const m=falta.length?null:medidas();$('.dx-res',box).innerHTML=st.img?(falta.length?'<div style="grid-column:1/-1"><span>Falta marcar '+falta.length+' ponto'+(falta.length>1?'s':'')+'. As medidas aparecem quando todos estiverem no lugar.</span></div>':m?'<div><span>DNP direito</span><b>'+meio(m.od)+'</b></div><div><span>DNP esquerdo</span><b>'+meio(m.oe)+'</b></div><div><span>DP total</span><b>'+meio(m.dp)+'</b></div>'+(st.alt?'<div><span>Altura direita</span><b>'+meio(m.ad)+'</b></div><div><span>Altura esquerda</span><b>'+meio(m.ae)+'</b></div><div><span>Unidade</span><b>mm</b></div>':''):'<div style="grid-column:1/-1"><span>Marque os dois pontos da medida de referência.</span></div>'):'';
-    if(!st.img)return;const s=esc2();g.drawImage(st.img,st.ox,st.oy,st.img.width*s,st.img.height*s);
-    const p=st.pts.map(aTela);
-    g.lineWidth=1.5;g.setLineDash([5,4]);g.strokeStyle='rgba(255,122,162,.9)';g.beginPath();g.moveTo(p[3][0],p[3][1]);g.lineTo(p[4][0],p[4][1]);g.stroke();
-    g.strokeStyle='rgba(255,209,102,.9)';g.beginPath();g.moveTo(p[2][0],p[2][1]-60);g.lineTo(p[2][0],p[2][1]+60);g.stroke();
-    if(st.alt){g.strokeStyle='rgba(126,224,129,.9)';[[0,5],[1,6]].forEach(a=>{g.beginPath();g.moveTo(p[a[0]][0],p[a[0]][1]);g.lineTo(p[a[0]][0],p[a[1]][1]);g.stroke()})}
+  function desenha(){const W=stage.clientWidth,H=stage.clientHeight,d=Math.min(2,window.devicePixelRatio||1);if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);$('.dx-zm',box).style.display=st.img&&cur()!=='foto'&&cur()!=='ref'?'flex':'none';
+    if(!st.img){g.fillStyle='#0B1222';g.fillRect(0,0,W,H);g.strokeStyle='rgba(157,176,211,.45)';g.lineWidth=2;g.setLineDash([6,6]);const rw=Math.min(W*.6,240),rh=rw*1.25;g.beginPath();g.ellipse(W/2,H/2,rw/2,rh/2,0,0,7);g.stroke();g.setLineDash([]);g.fillStyle='#9DB0D3';g.font='15px sans-serif';g.textAlign='center';g.fillText('A foto do rosto aparece aqui',W/2,H/2+rh/2+26);g.textAlign='left';return}
+    g.drawImage(st.img,st.ox,st.oy,st.img.width*sc(),st.img.height*sc());
+    const p={};Object.keys(st.pts).forEach(k=>p[k]=aTela(st.pts[k]));
+    g.lineWidth=1.5;g.setLineDash([5,4]);
+    if(p.r1&&p.r2){g.strokeStyle='rgba(255,122,162,.95)';g.beginPath();g.moveTo(p.r1[0],p.r1[1]);g.lineTo(p.r2[0],p.r2[1]);g.stroke()}
+    if(p.nz){g.strokeStyle='rgba(255,209,102,.9)';g.beginPath();g.moveTo(p.nz[0],p.nz[1]-70);g.lineTo(p.nz[0],p.nz[1]+70);g.stroke()}
     g.setLineDash([]);
-    usados().forEach(i=>{const[x,y]=p[i];const c=NOMES[i][2];g.strokeStyle=c;g.lineWidth=i===st.ativo?3:2;g.beginPath();g.arc(x,y,i<2?11:8,0,7);g.stroke();g.beginPath();g.moveTo(x-16,y);g.lineTo(x+16,y);g.moveTo(x,y-16);g.lineTo(x,y+16);g.lineWidth=1;g.stroke()});
-    if(st.lupa!=null){const[x,y]=p[st.lupa];const R=62,Z=3;const cx=x<W/2?W-R-12:R+12,cy=R+12;g.save();g.beginPath();g.arc(cx,cy,R,0,7);g.clip();g.fillStyle='#000';g.fillRect(cx-R,cy-R,2*R,2*R);
-      const ip=st.pts[st.lupa];const ss=s*Z;g.drawImage(st.img,cx-ip[0]*ss,cy-ip[1]*ss,st.img.width*ss,st.img.height*ss);g.strokeStyle=NOMES[st.lupa][2];g.lineWidth=1.5;g.beginPath();g.moveTo(cx-R,cy);g.lineTo(cx+R,cy);g.moveTo(cx,cy-R);g.lineTo(cx,cy+R);g.stroke();g.restore();g.lineWidth=3;g.strokeStyle='#fff';g.beginPath();g.arc(cx,cy,R,0,7);g.stroke()}}
-  function carregar(f){const im=new Image();im.onload=()=>{const k=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);st.img=c;iniciaPts();pinta()};im.src=URL.createObjectURL(f)}
-  const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
-  let down=null;
-  cv.addEventListener('pointerdown',e=>{if(!st.img)return;cv.setPointerCapture(e.pointerId);const q=pos(e);st.ptr.set(e.pointerId,q);
-    if(st.ptr.size===2){const a=[...st.ptr.values()];st.pinch={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),z:st.z,m:[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],o:[st.ox,st.oy]};st.drag=-1;st.lupa=null;down=null;return}
-    let best=-1,bd=30;usados().forEach(i=>{const t=aTela(st.pts[i]);const d=Math.hypot(t[0]-q[0],t[1]-q[1]);if(d<bd){bd=d;best=i}});
-    down={q,o:[st.ox,st.oy],mov:false,best}});
+    Object.keys(p).forEach(k=>{const[x,y]=p[k];const c=(P[k]||P.r1)[1];const at=k===cur();g.strokeStyle=c;g.lineWidth=at?3:2;g.beginPath();g.arc(x,y,k==='pd'||k==='pe'?12:9,0,7);g.stroke();g.lineWidth=1;g.beginPath();g.moveTo(x-18,y);g.lineTo(x+18,y);g.moveTo(x,y-18);g.lineTo(x,y+18);g.stroke()});
+    if(st.lupa&&p[st.lupa]){const[x,y]=p[st.lupa];const R=64,Z=3,cx=x<W/2?W-R-12:R+12,cy=R+12;g.save();g.beginPath();g.arc(cx,cy,R,0,7);g.clip();g.fillStyle='#000';g.fillRect(cx-R,cy-R,2*R,2*R);
+      const ip=st.pts[st.lupa],ss=sc()*Z;g.drawImage(st.img,cx-ip[0]*ss,cy-ip[1]*ss,st.img.width*ss,st.img.height*ss);g.strokeStyle=(P[st.lupa]||P.r1)[1];g.lineWidth=1.5;g.beginPath();g.moveTo(cx-R,cy);g.lineTo(cx+R,cy);g.moveTo(cx,cy-R);g.lineTo(cx,cy+R);g.stroke();g.restore();g.lineWidth=3;g.strokeStyle='#fff';g.beginPath();g.arc(cx,cy,R,0,7);g.stroke()}}
+  function painel(){const k=cur(),ps=passos(),pontos=ps.filter(x=>x!=='foto'&&x!=='ref'&&x!=='fim'),n=pontos.indexOf(k);let h='';
+    if(k==='foto')h='<b style="font-size:17px">1. Tire a foto do cliente</b><p class="dx-note">De frente, olhando para a câmera, a uns 40 cm. Se for medir com a armação, o cliente deve estar com ela no rosto. A foto fica só neste aparelho.</p><div class="dx-row"><button class="dx-btn" data-a="cam">Tirar foto</button><button class="dx-btn g" data-a="gal">Escolher da galeria</button></div>';
+    else if(k==='ref')h='<b style="font-size:17px">2. Como vamos medir?</b><div class="dx-row"><button class="dx-ch'+(st.ref==='arm'?' on':'')+'" data-r="arm">Com a armação no rosto</button><button class="dx-ch'+(st.ref==='cart'?' on':'')+'" data-r="cart">Cartão na testa</button></div>'+
+      (st.ref==='arm'?'<div class="dx-row"><span class="dx-lb">Aro (mm)</span><input class="dx-inp" type="number" inputmode="decimal" min="35" max="70" step="0.5" value="'+st.aro+'" aria-label="Tamanho do aro em mm"><span class="dx-note">primeiro número da haste. Ex.: 52□18 = 52</span></div>':'<p class="dx-note">Use um cartão de banco (8,56 cm) encostado na testa, deitado.</p>')+
+      '<div class="dx-row"><button class="dx-ch'+(st.alt?' on':'')+'" data-a="alt">Medir também a altura (multifocal)</button></div><div class="dx-row"><button class="dx-btn g" data-a="volta">Voltar</button><button class="dx-btn" data-a="ok">Começar a marcar</button></div>';
+    else if(k==='fim'){const m=medidas();h='<b style="font-size:17px">Medidas do cliente</b>'+(m?'<div class="dx-res"><div><span>DNP direito</span><b>'+meio(m.od)+'</b></div><div><span>DNP esquerdo</span><b>'+meio(m.oe)+'</b></div><div><span>DP total</span><b>'+meio(m.dp)+'</b></div>'+(m.ad!=null?'<div><span>Altura direita</span><b>'+meio(m.ad)+'</b></div><div><span>Altura esquerda</span><b>'+meio(m.ae)+'</b></div><div><span>Unidade</span><b>mm</b></div>':'')+'</div>':'<p class="dx-note">Não deu para calcular. Refaça os pontos da referência.</p>')+
+      '<div class="dx-row"><button class="dx-btn" data-a="cp">Copiar medidas</button><button class="dx-btn g" data-a="ajusta">Ajustar pontos</button><button class="dx-btn g" data-a="nova">Nova foto</button></div><p class="dx-note">Confira na foto: as cruzes devem estar no centro das pupilas. A medida é uma conferência rápida e não substitui o pupilômetro.</p>'}
+    else{const tem=!!st.pts[k];h='<div style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:12px;border-radius:50%;background:'+(P[k]||P.r1)[1]+';flex:none"></span><b style="font-size:17px">'+esc(nome(k))+'</b><span class="dx-note" style="margin-left:auto">ponto '+(n+1)+' de '+pontos.length+'</span></div><p class="dx-note" style="font-size:15px;color:#DCE6F8">'+esc(dica(k))+'</p><p class="dx-note">Cada toque marca um ponto e já passa para o próximo. Para acertar um ponto, arraste a cruz. Use + para aproximar.</p>'+
+      '<div class="dx-row"><button class="dx-btn g" data-a="volta">Voltar</button>'+(k==='nz'&&tem?'<button class="dx-btn" data-a="ok">Está certo, próximo</button>':'')+'</div>'}
+    ctl.innerHTML=h}
+  function ir(i){st.i=Math.max(0,Math.min(passos().length-1,i));const k=cur();if(k==='nz'&&!st.pts.nz&&st.pts.pd&&st.pts.pe)st.pts.nz=[(st.pts.pd[0]+st.pts.pe[0])/2,(st.pts.pd[1]+st.pts.pe[1])/2+st.img.height*.01];painel();desenha()}
+  function carregar(f){const im=new Image();im.onload=()=>{const k=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);st.img=c;st.pts={};encaixa();ir(1)};im.src=URL.createObjectURL(f)}
+  const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};let down=null;
+  const marcando=()=>st.img&&!['foto','ref','fim'].includes(cur());
+  cv.addEventListener('pointerdown',e=>{if(!st.img)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}const q=pos(e);st.ptr.set(e.pointerId,q);
+    if(st.ptr.size===2){const a=[...st.ptr.values()];st.pinch={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),z:st.z,m:[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],o:[st.ox,st.oy]};down=null;st.drag=null;st.lupa=null;return}
+    let best=null,bd=32;Object.keys(st.pts).forEach(k=>{const t=aTela(st.pts[k]);const dd=Math.hypot(t[0]-q[0],t[1]-q[1]);if(dd<bd){bd=dd;best=k}});down={q,o:[st.ox,st.oy],mov:false,best}});
   cv.addEventListener('pointermove',e=>{if(!st.ptr.has(e.pointerId))return;const q=pos(e);st.ptr.set(e.pointerId,q);
-    if(st.pinch&&st.ptr.size===2){const a=[...st.ptr.values()];const d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);const nz=Math.max(1,Math.min(8,st.pinch.z*d/st.pinch.d));const m=st.pinch.m;const ip=[(m[0]-st.pinch.o[0])/(st.base*st.pinch.z),(m[1]-st.pinch.o[1])/(st.base*st.pinch.z)];st.z=nz;st.ox=m[0]-ip[0]*st.base*nz;st.oy=m[1]-ip[1]*st.base*nz;pinta();return}
-    if(!down)return;if(!down.mov&&Math.hypot(q[0]-down.q[0],q[1]-down.q[1])>6){down.mov=true;if(down.best>=0){st.drag=down.best;st.ativo=down.best;st.lupa=down.best}}
-    if(st.drag>=0){st.pts[st.drag]=aImg(q[0],q[1]);if(down.mov)st.feitos.add(st.drag);pinta()}else if(down.mov&&st.z>1){st.ox=down.o[0]+q[0]-down.q[0];st.oy=down.o[1]+q[1]-down.q[1];pinta()}});
+    if(st.pinch&&st.ptr.size===2){const a=[...st.ptr.values()];const dd=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);const m=st.pinch.m;const ip=[(m[0]-st.pinch.o[0])/(st.base*st.pinch.z),(m[1]-st.pinch.o[1])/(st.base*st.pinch.z)];st.z=Math.max(1,Math.min(8,st.pinch.z*dd/st.pinch.d));st.ox=m[0]-ip[0]*sc();st.oy=m[1]-ip[1]*sc();desenha();return}
+    if(!down)return;if(!down.mov&&Math.hypot(q[0]-down.q[0],q[1]-down.q[1])>6){down.mov=true;if(down.best){st.drag=down.best;st.lupa=down.best}}
+    if(st.drag){st.pts[st.drag]=aImg(q[0],q[1]);desenha()}else if(down.mov&&st.z>1){st.ox=down.o[0]+q[0]-down.q[0];st.oy=down.o[1]+q[1]-down.q[1];desenha()}});
   const fim=e=>{if(!st.ptr.has(e.pointerId))return;st.ptr.delete(e.pointerId);if(st.ptr.size<2)st.pinch=null;
-    if(down&&!down.mov&&st.ptr.size===0){const q=pos(e);st.pts[st.ativo]=aImg(q[0],q[1]);st.feitos.add(st.ativo);const u=usados();const ix=u.indexOf(st.ativo);st.ativo=u[(ix+1)%u.length]}
-    else if(down&&st.drag>=0&&down.mov){}
-    st.drag=-1;st.lupa=null;down=null;pinta()};
+    if(down&&!down.mov&&st.ptr.size===0&&marcando()){const q=pos(e);st.pts[cur()]=aImg(q[0],q[1]);st.lupa=null;down=null;ir(st.i+1);return}
+    const mudou=st.drag;st.drag=null;st.lupa=null;down=null;desenha();if(mudou&&cur()==='fim')painel()};
   cv.addEventListener('pointerup',fim);cv.addEventListener('pointercancel',fim);
-  function zoom(f){const W=stage.clientWidth/2,H=stage.clientHeight/2;const ip=aImg(W,H);st.z=Math.max(1,Math.min(8,st.z*f));st.ox=W-ip[0]*esc2();st.oy=H-ip[1]*esc2();if(st.z===1)encaixa();pinta()}
   box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.z!=null){const W=stage.clientWidth/2,H=stage.clientHeight/2;if(d.z==='0')encaixa();else{const k=cur(),t=st.pts[k]?aTela(st.pts[k]):[W,H];zoomEm(t[0],t[1],d.z==='1'?1.6:1/1.6)}desenha();return}
     if(d.a==='cam'||d.a==='nova')$('[data-in=cam]',box).click();else if(d.a==='gal')$('[data-in=gal]',box).click();
-    else if(d.r){st.ref=d.r;if(st.img){const W=st.img.width,H=st.img.height;st.pts[3]=d.r==='arm'?[.22*W,.45*H]:[.36*W,.17*H];st.pts[4]=d.r==='arm'?[.46*W,.45*H]:[.64*W,.17*H];st.feitos.delete(3);st.feitos.delete(4)}pinta()}
-    else if(d.p){st.ativo=+d.p;pinta()}else if(d.a==='alt'){st.alt=!st.alt;if(!usados().includes(st.ativo))st.ativo=0;pinta()}
-    else if(d.a==='zm')zoom(1.5);else if(d.a==='zn')zoom(1/1.5);
-    else if(d.a==='cp'){const m=usados().every(i=>st.feitos.has(i))?medidas():null;if(!m)return;const t='DNP '+meio(m.od)+' / '+meio(m.oe)+' mm (DP '+meio(m.dp)+')'+(st.alt?' · Altura '+meio(m.ad)+' / '+meio(m.ae)+' mm':'');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar medidas',1600)}).catch(()=>prompt('Copie as medidas:',t))}});
-  box.addEventListener('change',e=>{const t=e.target;if(t.dataset.in&&t.files[0]){carregar(t.files[0]);t.value=''}else if(t.classList.contains('dx-inp')){const v=parseFloat(String(t.value).replace(',','.'));if(v>=30&&v<=75){st.aro=v;pinta()}}});
-  box.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('dx-inp')){const v=parseFloat(String(t.value).replace(',','.'));if(v>=30&&v<=75){st.aro=v;pinta()}}});
-  const ro=new ResizeObserver(()=>{if(st.img&&st.z===1)encaixa();pinta()});ro.observe(stage);
-  pinta();return ()=>ro.disconnect()}
+    else if(d.r){st.ref=d.r;delete st.pts.r1;delete st.pts.r2;painel()}else if(d.a==='alt'){st.alt=!st.alt;painel()}
+    else if(d.a==='ok'){const k=cur();if(k!=='ref'&&!st.pts[k])return;if(k==='ref'){const v=parseFloat(String(($('.dx-inp',box)||{}).value||st.aro).replace(',','.'));if(st.ref==='arm'&&!(v>=30&&v<=75)){alert('Digite o tamanho do aro em mm (ex.: 52).');return}if(v)st.aro=v}ir(st.i+1)}
+    else if(d.a==='volta')ir(st.i-1);else if(d.a==='ajusta')ir(2);
+    else if(d.a==='cp'){const m=medidas();if(!m)return;const t='DNP '+meio(m.od)+' / '+meio(m.oe)+' mm (DP '+meio(m.dp)+')'+(m.ad!=null?' · Altura '+meio(m.ad)+' / '+meio(m.ae)+' mm':'');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar medidas',1600)}).catch(()=>prompt('Copie as medidas:',t))}});
+  box.addEventListener('change',e=>{const t=e.target;if(t.dataset.in&&t.files[0]){carregar(t.files[0]);t.value=''}});
+  box.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('dx-inp')){const v=parseFloat(String(t.value).replace(',','.'));if(v>=30&&v<=75)st.aro=v}});
+  const ro=new ResizeObserver(()=>{if(st.z===1)encaixa();desenha()});ro.observe(stage);
+  painel();desenha();return ()=>ro.disconnect()}
 
 /* ---------- ferramenta: receita do cliente x lentes da ótica ---------- */
 function attrs(l){const n=(l.nome+' '+(l.tipo||'')).toUpperCase();const im=n.match(/1[.,](49|5|50|53|56|59|60|61|67|74)\b/);
