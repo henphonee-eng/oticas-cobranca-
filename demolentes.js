@@ -204,7 +204,7 @@ const PERFIS=[
   {id:'vs-d',n:'Visão simples digital',V:1,W:1,d:'Nítida de ponta a ponta.'},
   {id:'mf-c',n:'Popular (convencional)',V:0,W:.12,d:'Corredor estreito e muita distorção nas laterais: para ver dos lados, precisa virar a cabeça.'},
   {id:'mf-s',n:'Semi digital (Haytek, Perego)',V:0,W:.42,d:'Corredor mais largo e menos distorção lateral, com adaptação mais fácil.'},
-  {id:'mf-d',n:'Digital free form (StarVison)',V:0,W:.68,d:'Feita no grau de cada olho: campos amplos para longe, meia distância e perto, e quase sem distorção nas laterais.'},
+  {id:'mf-d',n:'Digital StarVison',V:0,W:.68,d:'Feita no grau de cada olho: campos amplos para longe, meia distância e perto, e quase sem distorção nas laterais.'},
   {id:'mf-p',n:'Multifocal digital premium',V:0,W:.9,d:'Os campos mais amplos e a adaptação mais rápida.'}];
 function perfilDaLente(l){const n=(l.nome+' '+(l.tipo||'')).toUpperCase();const multi=/MULT|PROGRESS|BIFOC|OCUPAC/.test(n);
   const prem=/PREMIUM|XR|PHYSIO|SMART|INFINIT|UNIQUE|X SERIES|ELITE|TOP/.test(n),dig=/DIGITAL|FREE ?FORM|STARVIS|STARVIS|STAR VIS/.test(n),semi=/SEMI|E?SPACE|KODAK|PRECISE|NETWORK|HAYTE[KC]|PEREGO|RAYTE[KC]/.test(n),pop=/POL[UI]LAR|POPULAR|CONVENC/.test(n);
