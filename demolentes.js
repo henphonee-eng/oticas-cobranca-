@@ -78,6 +78,7 @@ const CSS=`
 .dx :focus-visible{outline:2px solid #4AB0F5;outline-offset:2px}
 @media (min-width:900px){.dx-ctl{max-height:none}}
 @media (max-width:899px){.dx-m3 .dx-ctl{max-height:30vh}}
+.dx-ctl.dx-dnp{height:min(42vh,320px);max-height:none;overflow-y:auto}
 `;
 
 /* ---------- cenas desenhadas (sem baixar nada) ---------- */
@@ -368,17 +369,19 @@ function montarEspessura(box,pre){
 /* ---------- ferramenta: medir DNP (pupilômetro pela foto) ---------- */
 function montarDNP(box){
   // passo a passo: foto -> referência -> um ponto por vez -> resultado
-  const st={img:null,ref:'arm',aro:52,alt:false,i:0,pts:{},z:1,base:1,ox:0,oy:0,ptr:new Map(),pinch:null,drag:null,lupa:null};
+  const st={img:null,ref:'arm',aro:52,dist:40,alt:true,i:0,pts:{},z:1,base:1,ox:0,oy:0,ptr:new Map(),pinch:null,drag:null,lupa:null};
   const P={pd:['Pupila do olho direito','#4AB0F5','Toque bem no centro da pupila do olho direito do cliente. Na foto, é o olho que fica do lado esquerdo.'],
     pe:['Pupila do olho esquerdo','#4AB0F5','Agora toque no centro da pupila do olho esquerdo do cliente (lado direito da foto).'],
     nz:['Centro do nariz','#FFD166','Confira o ponto amarelo: ele deve ficar no meio do nariz, entre os olhos. Arraste se precisar.'],
-    r1:['',  '#FF7AA2',''],r2:['','#FF7AA2',''],
-    bd:['Borda de baixo da lente direita','#7EE081','Toque na borda de baixo da lente, logo abaixo da pupila do olho direito.'],
-    be:['Borda de baixo da lente esquerda','#7EE081','Toque na borda de baixo da lente, logo abaixo da pupila do olho esquerdo.']};
-  const refTxt=k=>st.ref==='arm'?(k==='r1'?['Lado de fora da lente direita','Toque na borda de fora da lente direita da armação (a ponta mais à esquerda da lente, na foto).']:['Lado do nariz da lente direita','Toque na borda da mesma lente do lado do nariz (a ponta mais à direita dela).'])
-    :(k==='r1'?['Ponta esquerda do cartão','Toque na ponta esquerda do cartão que está na testa.']:['Ponta direita do cartão','Toque na ponta direita do cartão.']);
+    r1:['','#FF7AA2',''],r2:['','#FF7AA2',''],c1:['Ponta esquerda do cartão','#C792EA','Toque na ponta esquerda do cartão que está na testa.'],c2:['Ponta direita do cartão','#C792EA','Toque na ponta direita do cartão.'],
+    en:['Lado do nariz da lente esquerda','#FF7AA2','Toque na borda da lente esquerda do lado do nariz. A distância entre as duas lentes é a ponte.'],
+    rt:['Borda de cima da lente direita','#7EE081','Toque no ponto mais alto da borda da lente direita.'],
+    bd:['Borda de baixo da lente direita','#7EE081','Toque no ponto mais baixo da borda da lente direita.'],
+    be:['Borda de baixo da lente esquerda','#7EE081','Toque no ponto mais baixo da borda da lente esquerda.'],
+    rd:['Ponto mais longe do centro (lente direita)','#FFA94D','Toque no ponto da borda da lente direita que fica mais longe do centro dela (normalmente um canto). Serve para a diagonal maior.']};
+  const refTxt=k=>k==='r1'?['Lado de fora da lente direita','Toque na borda de fora da lente direita da armação (a ponta mais à esquerda dela, na foto).']:['Lado do nariz da lente direita','Toque na borda da mesma lente do lado do nariz (a ponta mais à direita dela).'];
   const nome=k=>k==='r1'||k==='r2'?refTxt(k)[0]:P[k][0],dica=k=>k==='r1'||k==='r2'?refTxt(k)[1]:P[k][2];
-  const passos=()=>['foto','ref','pd','pe','nz','r1','r2'].concat(st.alt?['bd','be']:[]).concat(['fim']);
+  const passos=()=>['foto','ref','pd','pe','nz'].concat(st.ref==='cart'?['c1','c2']:[]).concat(st.ref==='arm'||st.alt?['r1','r2']:[]).concat(st.alt?['en','rt','bd','be','rd']:[]).concat(['fim']);
   const cur=()=>passos()[st.i];
   box.innerHTML='<div class="dx-stage"><canvas></canvas><div class="dx-zm" style="position:absolute;right:10px;top:10px;display:none;flex-direction:column;gap:6px;z-index:2"><button class="dx-x" data-z="1" aria-label="Aproximar" style="width:44px;height:44px;font-size:22px">+</button><button class="dx-x" data-z="-1" aria-label="Afastar" style="width:44px;height:44px;font-size:22px">−</button><button class="dx-x" data-z="0" aria-label="Ver a foto inteira" style="width:44px;height:44px;font-size:15px">⤢</button></div></div>'+
     '<div class="dx-ctl dx-dnp"></div><input type="file" accept="image/*" capture="environment" hidden data-in="cam"><input type="file" accept="image/*" hidden data-in="gal">';
@@ -386,9 +389,19 @@ function montarDNP(box){
   const sc=()=>st.base*st.z,aTela=p=>[st.ox+p[0]*sc(),st.oy+p[1]*sc()],aImg=(x,y)=>[(x-st.ox)/sc(),(y-st.oy)/sc()];
   function encaixa(){if(!st.img)return;const W=stage.clientWidth,H=stage.clientHeight;st.base=Math.min(W/st.img.width,H/st.img.height);st.z=1;st.ox=(W-st.img.width*st.base)/2;st.oy=(H-st.img.height*st.base)/2}
   function zoomEm(px,py,f){const ip=aImg(px,py);st.z=Math.max(1,Math.min(8,st.z*f));st.ox=px-ip[0]*sc();st.oy=py-ip[1]*sc();if(st.z===1)encaixa()}
-  function medidas(){const p=st.pts;if(!p.pd||!p.pe||!p.nz||!p.r1||!p.r2)return null;const dpx=Math.abs(p.r2[0]-p.r1[0]);if(dpx<5)return null;const k=(st.ref==='arm'?st.aro:85.6)/dpx;
-    const r={od:Math.abs(p.nz[0]-p.pd[0])*k,oe:Math.abs(p.pe[0]-p.nz[0])*k};r.dp=r.od+r.oe;if(st.alt&&p.bd&&p.be){r.ad=Math.abs(p.bd[1]-p.pd[1])*k;r.ae=Math.abs(p.be[1]-p.pe[1])*k}return r}
-  const meio=v=>num(Math.round(v*2)/2,1);
+  // escala no plano da armação (mm por pixel). Cartão: 85,6 mm. Armação: o aro digitado.
+  function escala(){const p=st.pts;if(st.ref==='cart'){if(!p.c1||!p.c2)return 0;const d=Math.hypot(p.c2[0]-p.c1[0],p.c2[1]-p.c1[1]);return d>5?85.6/d:0}
+    if(!p.r1||!p.r2)return 0;const d=Math.abs(p.r2[0]-p.r1[0]);return d>5?st.aro/d:0}
+  function medidas(){const p=st.pts;const k=escala();if(!k||!p.pd||!p.pe||!p.nz)return null;
+    // a pessoa olha para a câmera (perto): a medida na foto é a DNP de perto no plano da armação.
+    // Para longe, corrige a convergência: centro de rotação do olho ~25 mm atrás da armação.
+    const D=Math.max(200,st.dist*10),fl=(D+25)/D;
+    const r={pod:Math.abs(p.nz[0]-p.pd[0])*k,poe:Math.abs(p.pe[0]-p.nz[0])*k};r.lod=r.pod*fl;r.loe=r.poe*fl;
+    if(st.alt){if(p.bd)r.ad=Math.abs(p.bd[1]-p.pd[1])*k;if(p.be)r.ae=Math.abs(p.be[1]-p.pe[1])*k;
+      if(p.r1&&p.r2)r.A=st.ref==='arm'?st.aro:Math.abs(p.r2[0]-p.r1[0])*k;if(p.rt&&p.bd)r.B=Math.abs(p.bd[1]-p.rt[1])*k;if(p.r2&&p.en)r.ponte=Math.abs(p.en[0]-p.r2[0])*k;
+      if(p.r1&&p.r2&&p.rt&&p.bd&&p.rd){const cx=(p.r1[0]+p.r2[0])/2,cy=(p.rt[1]+p.bd[1])/2;r.ED=2*Math.hypot(p.rd[0]-cx,p.rd[1]-cy)*k}}
+    return r}
+  const um=v=>Math.round(v*10)/10,mm=v=>num(um(v),1);
   function desenha(){const W=stage.clientWidth,H=stage.clientHeight,d=Math.min(2,window.devicePixelRatio||1);if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
     g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);$('.dx-zm',box).style.display=st.img&&cur()!=='foto'&&cur()!=='ref'?'flex':'none';
     if(!st.img){g.fillStyle='#0B1222';g.fillRect(0,0,W,H);g.strokeStyle='rgba(157,176,211,.45)';g.lineWidth=2;g.setLineDash([6,6]);const rw=Math.min(W*.6,240),rh=rw*1.25;g.beginPath();g.ellipse(W/2,H/2,rw/2,rh/2,0,0,7);g.stroke();g.setLineDash([]);g.fillStyle='#9DB0D3';g.font='15px sans-serif';g.textAlign='center';g.fillText('A foto do rosto aparece aqui',W/2,H/2+rh/2+26);g.textAlign='left';return}
@@ -396,6 +409,9 @@ function montarDNP(box){
     const p={};Object.keys(st.pts).forEach(k=>p[k]=aTela(st.pts[k]));
     g.lineWidth=1.5;g.setLineDash([5,4]);
     if(p.r1&&p.r2){g.strokeStyle='rgba(255,122,162,.95)';g.beginPath();g.moveTo(p.r1[0],p.r1[1]);g.lineTo(p.r2[0],p.r2[1]);g.stroke()}
+    if(p.c1&&p.c2){g.strokeStyle='rgba(199,146,234,.95)';g.beginPath();g.moveTo(p.c1[0],p.c1[1]);g.lineTo(p.c2[0],p.c2[1]);g.stroke()}
+    if(p.r1&&p.r2&&p.rt&&p.bd){g.strokeStyle='rgba(126,224,129,.75)';g.strokeRect(Math.min(p.r1[0],p.r2[0]),p.rt[1],Math.abs(p.r2[0]-p.r1[0]),p.bd[1]-p.rt[1]);if(p.rd){g.strokeStyle='rgba(255,169,77,.9)';g.beginPath();g.moveTo((p.r1[0]+p.r2[0])/2,(p.rt[1]+p.bd[1])/2);g.lineTo(p.rd[0],p.rd[1]);g.stroke()}}
+    if(p.r2&&p.en){g.strokeStyle='rgba(255,122,162,.95)';g.beginPath();g.moveTo(p.r2[0],p.r2[1]);g.lineTo(p.en[0],p.r2[1]);g.stroke()}
     if(p.nz){g.strokeStyle='rgba(255,209,102,.9)';g.beginPath();g.moveTo(p.nz[0],p.nz[1]-70);g.lineTo(p.nz[0],p.nz[1]+70);g.stroke()}
     g.setLineDash([]);
     Object.keys(p).forEach(k=>{const[x,y]=p[k];const c=(P[k]||P.r1)[1];const at=k===cur();g.strokeStyle=c;g.lineWidth=at?3:2;g.beginPath();g.arc(x,y,k==='pd'||k==='pe'?12:9,0,7);g.stroke();g.lineWidth=1;g.beginPath();g.moveTo(x-18,y);g.lineTo(x+18,y);g.moveTo(x,y-18);g.lineTo(x,y+18);g.stroke()});
@@ -404,11 +420,18 @@ function montarDNP(box){
   function painel(){const k=cur(),ps=passos(),pontos=ps.filter(x=>x!=='foto'&&x!=='ref'&&x!=='fim'),n=pontos.indexOf(k);let h='';
     if(k==='foto')h='<b style="font-size:17px">1. Tire a foto do cliente</b><p class="dx-note">De frente, olhando para a câmera, a uns 40 cm. Se for medir com a armação, o cliente deve estar com ela no rosto. A foto fica só neste aparelho.</p><div class="dx-row"><button class="dx-btn" data-a="cam">Tirar foto</button><button class="dx-btn g" data-a="gal">Escolher da galeria</button></div>';
     else if(k==='ref')h='<b style="font-size:17px">2. Como vamos medir?</b><div class="dx-row"><button class="dx-ch'+(st.ref==='arm'?' on':'')+'" data-r="arm">Com a armação no rosto</button><button class="dx-ch'+(st.ref==='cart'?' on':'')+'" data-r="cart">Cartão na testa</button></div>'+
-      (st.ref==='arm'?'<div class="dx-row"><span class="dx-lb">Aro (mm)</span><input class="dx-inp" type="number" inputmode="decimal" min="35" max="70" step="0.5" value="'+st.aro+'" aria-label="Tamanho do aro em mm"><span class="dx-note">primeiro número da haste. Ex.: 52□18 = 52</span></div>':'<p class="dx-note">Use um cartão de banco (8,56 cm) encostado na testa, deitado.</p>')+
-      '<div class="dx-row"><button class="dx-ch'+(st.alt?' on':'')+'" data-a="alt">Medir também a altura (multifocal)</button></div><div class="dx-row"><button class="dx-btn g" data-a="volta">Voltar</button><button class="dx-btn" data-a="ok">Começar a marcar</button></div>';
-    else if(k==='fim'){const m=medidas();h='<b style="font-size:17px">Medidas do cliente</b>'+(m?'<div class="dx-res"><div><span>DNP direito</span><b>'+meio(m.od)+'</b></div><div><span>DNP esquerdo</span><b>'+meio(m.oe)+'</b></div><div><span>DP total</span><b>'+meio(m.dp)+'</b></div>'+(m.ad!=null?'<div><span>Altura direita</span><b>'+meio(m.ad)+'</b></div><div><span>Altura esquerda</span><b>'+meio(m.ae)+'</b></div><div><span>Unidade</span><b>mm</b></div>':'')+'</div>':'<p class="dx-note">Não deu para calcular. Refaça os pontos da referência.</p>')+
-      '<div class="dx-row"><button class="dx-btn" data-a="cp">Copiar medidas</button><button class="dx-btn g" data-a="ajusta">Ajustar pontos</button><button class="dx-btn g" data-a="nova">Nova foto</button></div><p class="dx-note">Confira na foto: as cruzes devem estar no centro das pupilas. A medida é uma conferência rápida e não substitui o pupilômetro.</p>'}
-    else{const tem=!!st.pts[k];h='<div style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:12px;border-radius:50%;background:'+(P[k]||P.r1)[1]+';flex:none"></span><b style="font-size:17px">'+esc(nome(k))+'</b><span class="dx-note" style="margin-left:auto">ponto '+(n+1)+' de '+pontos.length+'</span></div><p class="dx-note" style="font-size:15px;color:#DCE6F8">'+esc(dica(k))+'</p><p class="dx-note">Cada toque marca um ponto e já passa para o próximo. Para acertar um ponto, arraste a cruz. Use + para aproximar.</p>'+
+      (st.ref==='arm'?'<div class="dx-row"><span class="dx-lb">Aro (mm)</span><input class="dx-inp" data-v="aro" type="number" inputmode="decimal" min="35" max="70" step="0.5" value="'+st.aro+'" aria-label="Tamanho do aro em mm"><span class="dx-note">primeiro número da haste. Ex.: 52□18 = 52</span></div>':'<p class="dx-note">Use um cartão de banco (8,56 cm) encostado na testa, deitado e reto.</p>')+
+      '<div class="dx-row"><span class="dx-lb">Distância</span><input class="dx-inp" data-v="dist" type="number" inputmode="decimal" min="25" max="80" step="1" value="'+st.dist+'" aria-label="Distância da câmera ao rosto em cm"><span class="dx-note">cm da câmera até o rosto (o normal é 40). Usada para calcular a DNP de longe.</span></div>'+
+      '<div class="dx-row"><button class="dx-ch'+(st.alt?' on':'')+'" data-a="alt">Medir a armação e as alturas</button></div><div class="dx-row"><button class="dx-btn g" data-a="volta">Voltar</button><button class="dx-btn" data-a="ok">Começar a marcar</button></div>';
+    else if(k==='fim'){const m=medidas();const c=(t,v)=>'<div><span>'+t+'</span><b>'+(v==null?'—':mm(v))+'</b></div>';
+      if(m){m.dpl=um(m.lod)+um(m.loe);m.dpp=um(m.pod)+um(m.poe)}
+      h='<b style="font-size:17px">Medidas do cliente (mm)</b>'+(m?'<p class="dx-sec" style="margin:8px 2px 4px">DNP para longe (óculos de uso geral e multifocal)</p><div class="dx-res">'+c('Olho direito',m.lod)+c('Olho esquerdo',m.loe)+c('DP (soma)',m.dpl)+'</div>'+
+        '<p class="dx-sec" style="margin:8px 2px 4px">DNP para perto (leitura a '+st.dist+' cm)</p><div class="dx-res">'+c('Olho direito',m.pod)+c('Olho esquerdo',m.poe)+c('DP (soma)',m.dpp)+'</div>'+
+        (st.alt?'<p class="dx-sec" style="margin:8px 2px 4px">Altura do centro óptico</p><div class="dx-res">'+c('Olho direito',m.ad)+c('Olho esquerdo',m.ae)+'<div><span>da pupila até</span><b style="font-size:13px">borda de baixo</b></div></div>'+
+        '<p class="dx-sec" style="margin:8px 2px 4px">Armação</p><div class="dx-res" style="grid-template-columns:repeat(4,1fr)">'+c('Aro (horiz.)',m.A)+c('Vertical',m.B)+c('Ponte',m.ponte)+c('Diagonal maior',m.ED)+'</div>':'')
+        :'<p class="dx-note">Não deu para calcular. Refaça os pontos da referência.</p>')+
+      '<div class="dx-row" style="margin-top:8px"><button class="dx-btn" data-a="cp">Copiar medidas</button><button class="dx-btn g" data-a="ajusta">Ajustar pontos</button><button class="dx-btn g" data-a="nova">Nova foto</button></div><p class="dx-note">Confira na foto se cada cruz está no lugar; se não, arraste. Para mais precisão: câmera na altura dos olhos, cliente olhando para a lente da câmera e a cabeça reta. É uma conferência rápida e não substitui o pupilômetro.</p>'}
+    else{const tem=!!st.pts[k];h='<div style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:12px;border-radius:50%;background:'+(P[k]||P.r1)[1]+';flex:none"></span><b style="font-size:17px">'+esc(nome(k))+'</b><span class="dx-note" style="margin-left:auto">ponto '+(n+1)+' de '+pontos.length+'</span></div><p class="dx-note" style="font-size:15px;color:#DCE6F8">'+esc(dica(k))+'</p><p class="dx-note">Cada toque marca um ponto e já passa para o próximo. Para acertar um ponto, arraste a cruz. Use + para aproximar a foto.</p>'+
       '<div class="dx-row"><button class="dx-btn g" data-a="volta">Voltar</button>'+(k==='nz'&&tem?'<button class="dx-btn" data-a="ok">Está certo, próximo</button>':'')+'</div>'}
     ctl.innerHTML=h}
   function ir(i){st.i=Math.max(0,Math.min(passos().length-1,i));const k=cur();if(k==='nz'&&!st.pts.nz&&st.pts.pd&&st.pts.pe)st.pts.nz=[(st.pts.pd[0]+st.pts.pe[0])/2,(st.pts.pd[1]+st.pts.pe[1])/2+st.img.height*.01];painel();desenha()}
@@ -430,11 +453,13 @@ function montarDNP(box){
     if(d.z!=null){const W=stage.clientWidth/2,H=stage.clientHeight/2;if(d.z==='0')encaixa();else{const k=cur(),t=st.pts[k]?aTela(st.pts[k]):[W,H];zoomEm(t[0],t[1],d.z==='1'?1.6:1/1.6)}desenha();return}
     if(d.a==='cam'||d.a==='nova')$('[data-in=cam]',box).click();else if(d.a==='gal')$('[data-in=gal]',box).click();
     else if(d.r){st.ref=d.r;delete st.pts.r1;delete st.pts.r2;painel()}else if(d.a==='alt'){st.alt=!st.alt;painel()}
-    else if(d.a==='ok'){const k=cur();if(k!=='ref'&&!st.pts[k])return;if(k==='ref'){const v=parseFloat(String(($('.dx-inp',box)||{}).value||st.aro).replace(',','.'));if(st.ref==='arm'&&!(v>=30&&v<=75)){alert('Digite o tamanho do aro em mm (ex.: 52).');return}if(v)st.aro=v}ir(st.i+1)}
+    else if(d.a==='ok'){const k=cur();if(k!=='ref'&&!st.pts[k])return;if(k==='ref'){const ia=$('[data-v=aro]',box),idt=$('[data-v=dist]',box);const v=ia?parseFloat(String(ia.value).replace(',','.')):st.aro,dd=idt?parseFloat(String(idt.value).replace(',','.')):st.dist;if(st.ref==='arm'&&!(v>=30&&v<=75)){alert('Digite o tamanho do aro em mm (ex.: 52).');return}if(!(dd>=20&&dd<=100)){alert('Digite a distância da câmera em cm (ex.: 40).');return}st.aro=v;st.dist=dd}ir(st.i+1)}
     else if(d.a==='volta')ir(st.i-1);else if(d.a==='ajusta')ir(2);
-    else if(d.a==='cp'){const m=medidas();if(!m)return;const t='DNP '+meio(m.od)+' / '+meio(m.oe)+' mm (DP '+meio(m.dp)+')'+(m.ad!=null?' · Altura '+meio(m.ad)+' / '+meio(m.ae)+' mm':'');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar medidas',1600)}).catch(()=>prompt('Copie as medidas:',t))}});
+    else if(d.a==='cp'){const m=medidas();if(!m)return;const L=[];L.push('DNP longe: OD '+mm(m.lod)+' / OE '+mm(m.loe)+' (DP '+mm(um(m.lod)+um(m.loe))+')');L.push('DNP perto: OD '+mm(m.pod)+' / OE '+mm(m.poe)+' (DP '+mm(um(m.pod)+um(m.poe))+')');
+      if(st.alt){if(m.ad!=null)L.push('Altura: OD '+mm(m.ad)+' / OE '+(m.ae!=null?mm(m.ae):'—'));L.push('Armação: aro '+(m.A!=null?mm(m.A):'—')+' · vertical '+(m.B!=null?mm(m.B):'—')+' · ponte '+(m.ponte!=null?mm(m.ponte):'—')+' · diagonal maior '+(m.ED!=null?mm(m.ED):'—'))}
+      const t=L.join('\n')+' (mm)';(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar medidas',1600)}).catch(()=>prompt('Copie as medidas:',t))}});
   box.addEventListener('change',e=>{const t=e.target;if(t.dataset.in&&t.files[0]){carregar(t.files[0]);t.value=''}});
-  box.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('dx-inp')){const v=parseFloat(String(t.value).replace(',','.'));if(v>=30&&v<=75)st.aro=v}});
+  box.addEventListener('input',e=>{const t=e.target;if(t.classList.contains('dx-inp')){const v=parseFloat(String(t.value).replace(',','.'));if(t.dataset.v==='aro'&&v>=30&&v<=75)st.aro=v;if(t.dataset.v==='dist'&&v>=20&&v<=100)st.dist=v}});
   const ro=new ResizeObserver(()=>{if(st.z===1)encaixa();desenha()});ro.observe(stage);
   painel();desenha();return ()=>ro.disconnect()}
 
