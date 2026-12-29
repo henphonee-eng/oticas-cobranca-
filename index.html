@@ -4849,7 +4849,9 @@ function wcCli(k){return Object.values(S.clientes).find(x=>x&&x.whatsapp&&wcK(x.
 function wcAcoes(c){const cl=wcCli(c.k);const b=(act,txt,pri)=>'<button class="btn sm'+(pri?' primary':'')+'" data-act="'+act+'" data-k="'+esc(c.k)+'">'+txt+'</button>';
   return '<div class="wc-acoes" style="display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);align-items:center">'+
     (cl?'<span class="sub" style="margin:0 6px 0 0">Cliente: <b>'+esc(cl.nome)+'</b></span>':'<span class="sub" style="margin:0 6px 0 0">Ainda não é cliente</span>'+b('wccadcli','Cadastrar como cliente'))+
-    b('wcvenda','Nova venda',true)+(modOn('exames')?b('wcexame','Agendar exame de vista'):'')+'</div>'}
+    b('wcvenda','Nova venda',true)+(modOn('exames')?b('wcexame','Agendar exame de vista'):'')+
+    (wcAgOff(c.k)?'<span class="sub" style="margin:0;color:var(--warn,#B7791F);font-weight:600">Agente desligado nesta conversa</span>'+b('wcagente','Ligar agente'):b('wcagente','Desligar agente'))+'</div>'}
+const wcAgOff=k=>!!(WC.off&&WC.off.has(String(k||'').replace(/\D/g,'').slice(-8)));
 function wcClientesOpc(){return Object.values(S.clientes).filter(c=>c&&c.nome).sort((a,b)=>a.nome.localeCompare(b.nome)).map(c=>({c,l:c.nome+(c.whatsapp?' · '+maskTel(c.whatsapp):'')}))}
 const wcNaoLidas=()=>(WC.msgs||[]).filter(m=>!m.de_mim&&!m.lido).length;
 function wcBadge(){if(!OTICA||!modOn('wachat'))return '';wcGarante();const n=wcNaoLidas();return n?'<i class="badge">'+(n>99?'99+':n)+'</i>':''}
@@ -4858,7 +4860,8 @@ async function wcLoad(){
   try{
     const desde=new Date(Date.now()-45*864e5).toISOString();
     const r=await Promise.all([sb.from('wa_msg').select('id,telefone,nome,de_mim,texto,tipo,origem,lido,criado_em,midia').eq('otica_id',OTICA.id).gte('criado_em',desde).order('criado_em',{ascending:false}).limit(1500),
-      sb.from('wa_fila').select('id,telefone,texto,status,erro,criado_em').eq('otica_id',OTICA.id).eq('tipo','manual').in('status',['aguardando','enviando','falhou']).gte('criado_em',new Date(Date.now()-2*864e5).toISOString()).order('criado_em'),sb.rpc('wa_status',{p_otica:OTICA.id})]);
+      sb.from('wa_fila').select('id,telefone,texto,status,erro,criado_em').eq('otica_id',OTICA.id).eq('tipo','manual').in('status',['aguardando','enviando','falhou']).gte('criado_em',new Date(Date.now()-2*864e5).toISOString()).order('criado_em'),sb.rpc('wa_status',{p_otica:OTICA.id}),sb.rpc('wa_agente_lista_off',{p_otica:OTICA.id})]);
+    if(r[3]&&!r[3].error)WC.off=new Set((r[3].data||[]).map(x=>String(x&&x.wa_agente_lista_off!=null?x.wa_agente_lista_off:x).replace(/\D/g,'').slice(-8)));
     if(r[2]&&!r[2].error)WC.st=r[2].data||null;
     if(!r[0].error)WC.msgs=r[0].data||[];else WC.msgs=WC.msgs||[];
     if(!r[1].error)WC.pend=r[1].data||[];
@@ -4975,6 +4978,10 @@ Object.assign(A,{
   wcvenda(d){const c=wcConvs().find(x=>x.k===d.k);if(!c)return;const cl=wcCli(d.k);if(cl){openNova(cl.id);return}openNova('__novo');if(ui.draft){ui.draft.clienteId='__novo';ui.draft.novo.nome=c.nomeWa||'';ui.draft.novo.whatsapp=maskTel(String(c.tel).replace(/^55/,''));renderSheet()}},
   wcexame(d){const c=wcConvs().find(x=>x.k===d.k);if(!c)return;const cl=wcCli(d.k);if(cl){A.exagendarcli({c:cl.id});return}
     ui.tab='exames';EX.sub='agenda';EX.form={id:'',nome:c.nomeWa||'',whatsapp:maskTel(String(c.tel).replace(/^55/,'')),data:addDays(todayStr(),1),hora:'09:00'};render();setTimeout(()=>{const f=document.querySelector('[data-exfm="data"]');if(f)f.scrollIntoView({behavior:'smooth',block:'center'})},120)},
+  async wcagente(d){const c=wcConvs().find(x=>x.k===d.k);if(!c)return;const off=!wcAgOff(c.k);
+    const r=await sb.rpc('wa_agente_definir',{p_otica:OTICA.id,p_tel:c.tel,p_desligar:off});if(r.error)return toast('Não consegui mudar o agente: '+r.error.message);
+    WC.off=WC.off||new Set();const k8=String(c.tel).replace(/\D/g,'').slice(-8);if(off)WC.off.add(k8);else WC.off.delete(k8);
+    toast(off?'Agente desligado nesta conversa. Ele não responde mais este cliente.':'Agente ligado de novo nesta conversa.');render()},
   wcnovo(){WC.novo={busca:'',cliente_id:'',nome:'',tel:''};render();setTimeout(()=>{const i=document.getElementById('wc-ncli');if(i)i.focus()},0)},
   wcnovox(){WC.novo=null;render()},
   wcnovook(){const N=WC.novo||{};const t=String(N.tel||'').replace(/\D/g,'');if(t.replace(/^55/,'').length<10)return toast('Informe o WhatsApp com DDD');const tel=t.length<=11?'55'+t:t;const nome=String(N.nome||'').trim().replace(/\s+/g,' ').slice(0,80);
