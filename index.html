@@ -283,6 +283,11 @@ details[open] summary{margin-bottom:10px}
 .dlc img{display:block;width:100%;aspect-ratio:16/11;object-fit:cover;background:var(--surface-2)}
 .dlc span{padding:12px 14px;font-weight:700;font-size:15px}
 .dlc:active{transform:scale(.985)}
+.dxc{flex-direction:row;align-items:center;gap:12px;padding:14px}
+.dxc .dxi{flex:none;width:56px;height:56px;border-radius:14px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;padding:0}
+.dxc .dxi svg{width:38px;height:26px}
+.dxc>span:last-child{padding:0;display:flex;flex-direction:column;gap:3px}
+.dxc small{font-weight:400;font-size:13px;color:var(--muted);line-height:1.35}
 .dl{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:#070C18;color:#fff;font-family:var(--f-body);user-select:none;-webkit-user-select:none}
 .dl-top{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px}
 .dl-x{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:26px;line-height:1;cursor:pointer}
@@ -2570,10 +2575,22 @@ const DL=[
   {k:'anti',h:722,n:'Antirreflexo',pos:'50% 30%'}
 ];
 const DLST=['Sem tratamento','Com tratamento'];
+const DXT=[['campo','Campo de visão','Compare o campo nítido de cada lente, com cenário pronto, câmera ao vivo ou foto.'],['flut','Flutuação','Mostre a sensação de chão andando nas laterais e a lente com estabilidade.'],['esp','Espessura e olhar','Simule a borda pelo grau, índice e formato da armação, e como o olho aparece.'],['dnp','Medir DNP','Pupilômetro pela foto: DNP, DP e altura em milímetros.'],['rec','Receita e lentes','Coloque a receita e veja as lentes da ótica indicadas, com o preço.'],['trat','Tratamentos','Antirreflexo, filtro azul, fotossensível e hidrofóbico: antes e depois.']];
 function viewDemoLentes(){
-  return pageHead('Demonstração de lentes','')+
-  '<div class="dlg">'+DL.map(d=>'<button type="button" class="dlc" data-act="dlopen" data-k="'+d.k+'"><img src="/lentes/'+d.k+'-com.jpg" alt="" loading="lazy" style="object-position:'+d.pos+'"><span>'+d.n+'</span></button>').join('')+'</div>';
+  return pageHead('Demonstração de lentes','Mostre ao cliente, na tela, a diferença entre as lentes')+
+  '<div class="dlg">'+DXT.map(t=>'<button type="button" class="dlc dxc" data-act="dxopen" data-k="'+t[0]+'"><span class="dxi" aria-hidden="true">'+DXI[t[0]]+'</span><span>'+t[1]+'<small>'+t[2]+'</small></span></button>').join('')+'</div>';
 }
+const DXI={campo:'<svg viewBox="0 0 48 32"><path d="M4 6h40v20H4z" rx="6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 7v18" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/><path d="M8 22c5-9 10-9 16 0M24 22c4-6 8-8 16-1" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  flut:'<svg viewBox="0 0 48 32"><path d="M4 24c5-4 8 4 13 0s8 4 13 0 8 4 14 0M4 15c5-4 8 4 13 0s8 4 13 0 8 4 14 0M4 6c5-4 8 4 13 0s8 4 13 0 8 4 14 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>',
+  esp:'<svg viewBox="0 0 48 32"><path d="M6 4q6 12 0 24h9q-5-12 0-24zM30 4q4 12 0 24h5q-3-12 0-24z" fill="currentColor" opacity=".85"/><path d="M40 8v16M37 11l3-3 3 3M37 21l3 3 3-3" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  dnp:'<svg viewBox="0 0 48 32"><circle cx="14" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="34" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="14" cy="16" r="2" fill="currentColor"/><circle cx="34" cy="16" r="2" fill="currentColor"/><path d="M14 27h20M14 24v6M34 24v6" stroke="currentColor" stroke-width="2"/></svg>',
+  rec:'<svg viewBox="0 0 48 32"><rect x="8" y="3" width="24" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M13 10h14M13 16h14M13 22h8" stroke="currentColor" stroke-width="2"/><path d="M34 20l4 4 7-9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>',
+  trat:'<svg viewBox="0 0 48 32"><path d="M6 6h36v20H6z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M24 6v20" stroke="currentColor" stroke-width="2"/><path d="M10 12l4-3M10 18l8-6M28 10h10M28 16h10M28 22h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'};
+function dxCtx(){return {lentes:sortedLentes().filter(l=>l&&l.nome).map(l=>({nome:l.nome,tipo:l.tipo||'',valor:+l.valor||0})),tratamentos:DL.map(d=>({k:d.k,n:d.n,pos:d.pos})),abrirTratamento:k=>dlOpen(k)}}
+let DX_CARREGANDO=false;
+function dxOpen(k){if(window.DLX){window.DLX.abrir(k,dxCtx());return}if(DX_CARREGANDO)return;DX_CARREGANDO=true;
+  const s=document.createElement('script');s.src='/demolentes.js?v=1';s.charset='utf-8';s.onload=()=>{DX_CARREGANDO=false;window.DLX.abrir(k,dxCtx())};s.onerror=()=>{DX_CARREGANDO=false;toast('Não consegui abrir a demonstração. Verifique a internet.')};document.head.appendChild(s)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="dxopen"]');if(b){e.preventDefault();dxOpen(b.dataset.k)}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="dlopen"]');if(b){e.preventDefault();dlOpen(b.dataset.k)}});
 let DLEL=null;
 function dlClose(){
