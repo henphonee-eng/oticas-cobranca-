@@ -193,7 +193,7 @@ function glCriar(cv){const gl=cv.getContext('webgl',{antialias:false,preserveDra
   return {fonte(src){const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;if(!w||!h)return false;tw=w;th=h;gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);return true},
     desenhar(vs,tm){const H=cv.height;gl.clearColor(.03,.05,.09,1);gl.clear(gl.COLOR_BUFFER_BIT);
       vs.forEach(o=>{gl.viewport(o.x,H-o.y-o.h,o.w,o.h);const va=o.w/o.h,ta=tw/th;let sx=1,sy=1;if(va>ta)sy=ta/va;else sx=va/ta;
-        gl.uniform2f(U.R,o.w,o.h);gl.uniform4f(U.C,sx,sy,(1-sx)/2,(1-sy)/2);gl.uniform1f(U.W,o.W);gl.uniform1f(U.V,o.V);gl.uniform1f(U.A,o.A||0);gl.uniform1f(U.t,tm||0);gl.uniform2f(U.L,o.lw/2,o.lh/2);gl.uniform2f(U.LC,o.w/2,o.h*.5);gl.uniform1i(U.T,0);
+        gl.uniform2f(U.R,o.w,o.h);gl.uniform4f(U.C,sx,sy,(1-sx)/2,(1-sy)/2);gl.uniform1f(U.W,o.W);gl.uniform1f(U.V,o.V);gl.uniform1f(U.A,o.A||0);gl.uniform1f(U.t,tm||0);gl.uniform2f(U.L,o.lw/2,o.lh/2);gl.uniform2f(U.LC,o.cx,o.cy);gl.uniform1i(U.T,0);
         gl.drawArrays(gl.TRIANGLE_STRIP,0,4)})}}}
 
 /* perfis de campo: W = largura das zonas nítidas (0 estreita, 1 larga) */
@@ -213,7 +213,7 @@ const perfil=id=>PERFIS.find(p=>p.id===id)||PERFIS[2];
 /* ---------- ferramenta: campo de visão (e flutuação) ---------- */
 function montarCampo(box,modo){
   const flut=modo==='flut';
-  const st={cena:flut?'escada':'escritorio',a:flut?'mf-c':'mf-c',b:flut?'mf-d':'mf-d',cmp:true,video:null,stream:null,img:null,raf:0,t0:performance.now(),sem:true};
+  const st={px:.5,py:.5,mvq:false,cena:flut?'escada':'escritorio',a:flut?'mf-c':'mf-c',b:flut?'mf-d':'mf-d',cmp:true,video:null,stream:null,img:null,raf:0,t0:performance.now(),sem:true};
   const op=opcoesLentes();const nomeOp=v=>{const o=op.base.concat(op.minhas).find(x=>x.v===v);return o?o.n:''};const perfOp=v=>{const o=op.base.concat(op.minhas).find(x=>x.v===v);return perfil(o?o.p:v)};
   const sel=(k)=>'<select class="dx-sel" data-k="'+k+'" aria-label="Lente '+k.toUpperCase()+'">'+'<optgroup label="Tipos de lente">'+op.base.map(o=>'<option value="'+o.v+'"'+(st[k]===o.v?' selected':'')+'>'+esc(o.n)+'</option>').join('')+'</optgroup>'+(op.minhas.length?'<optgroup label="Lentes da ótica">'+op.minhas.map(o=>'<option value="'+o.v+'">'+esc(o.n)+'</option>').join('')+'</optgroup>':'')+'</select>';
   box.innerHTML='<div class="dx-stage"><canvas></canvas><div class="dx-tags"></div></div><div class="dx-ctl">'+
@@ -221,19 +221,20 @@ function montarCampo(box,modo){
       '<div class="dx-row"><span class="dx-lb">Cenário</span><button class="dx-ch" data-c="escada">Escada</button><button class="dx-ch" data-c="rua">Rua</button><button class="dx-ch" data-c="camera">Câmera</button></div>'
     :'<div class="dx-row"><span class="dx-lb">Cenário</span><button class="dx-ch" data-c="escritorio">Escritório</button><button class="dx-ch" data-c="rua">Rua</button><button class="dx-ch" data-c="camera">Câmera ao vivo</button><button class="dx-ch" data-c="foto">Foto</button><input type="file" accept="image/*" hidden></div>'+
       '<div class="dx-row"><span class="dx-lb">Lente A</span>'+sel('a')+'</div><div class="dx-row dx-rb"><span class="dx-lb">Lente B</span>'+sel('b')+'</div>'+
-      '<div class="dx-row"><button class="dx-ch" data-m="1">Só a lente A</button><button class="dx-ch" data-m="2">Comparar A e B</button></div><p class="dx-note dx-desc"></p>')+'</div>';
+      '<p class="dx-note">Passe o dedo ou o mouse na imagem para mover a lente e ver onde fica nítido.</p><div class="dx-row"><button class="dx-ch" data-m="1">Só a lente A</button><button class="dx-ch" data-m="2">Comparar A e B</button></div><p class="dx-note dx-desc"></p>')+'</div>';
   const cv=$('canvas',box),stage=$('.dx-stage',box),tags=$('.dx-tags',box);let G=null;
   try{G=glCriar(cv)}catch(e){G=null}
   if(!G){stage.insertAdjacentHTML('beforeend','<div class="dx-msg">Este aparelho não consegue mostrar a simulação (WebGL desligado). Tente no Chrome ou Safari atualizado.</div>');return ()=>{}}
   let vivo=true;const fonte=()=>st.cena==='camera'?st.video:st.cena==='foto'?st.img:cena(st.cena,()=>{if(vivo)redesenhar(true)});
-  function vistas(){const dpr=Math.min(2,window.devicePixelRatio||1);const W=Math.round(stage.clientWidth*dpr),H=Math.round(stage.clientHeight*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  function vistas(){const dpr=Math.min(1.5,window.devicePixelRatio||1);const W=Math.round(stage.clientWidth*dpr),H=Math.round(stage.clientHeight*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
     const cmp=flut?st.sem==='cmp':st.cmp;const n=cmp?2:1;const vert=H>W*0.9;const vs=[];const gap=Math.round(6*dpr);
     for(let i=0;i<n;i++){const w=vert||n===1?W:Math.floor((W-gap)/2),h=vert&&n>1?Math.floor((H-gap)/2):H;const x=vert||n===1?0:i*(w+gap),y=vert&&n>1?i*(h+gap):0;
       let p,nome;if(flut){const com=n===2?i===1:st.sem==='com';p=com?{V:0,W:.78,A:.12}:{V:0,W:.2,A:1};nome=com?'Com estabilidade':'Sem estabilidade'}else{const k=i?'b':'a';p=perfOp(st[k]);nome=(n===2?k.toUpperCase()+' · ':'')+nomeOp(st[k])}
-      const lw=Math.min(w*.92,h*.86*1.45);vs.push({x,y,w,h,lw,lh:lw/1.45,V:p.V,W:p.W,A:p.A||0,nome,multi:!p.V,dpr})}
+      const lw=Math.min(w*.8,h*.78*1.45),lh=lw/1.45;const cx=Math.max(lw*.42,Math.min(w-lw*.42,st.px*w)),cy=Math.max(lh*.4,Math.min(h-lh*.4,st.py*h));
+      vs.push({x,y,w,h,lw,lh,cx,cy,V:p.V,W:p.W,A:p.A||0,nome,multi:!p.V,dpr})}
     return vs}
-  function rotulos(vs){tags.innerHTML=vs.map(o=>{const d=o.dpr,X=o.x/d,Y=o.y/d,w=o.w/d,h=o.h/d,lw=o.lw/d,lh=o.lh/d;const lx=X+w/2-lw/2+lw*.06;
-    return '<span class="dx-tag" style="left:'+(X+8)+'px;top:'+(Y+8)+'px">'+esc(o.nome)+'</span>'+(o.multi&&!flut?[['Longe',.2],['Meia distância',.52],['Perto',.84]].map(z=>'<span class="dx-tag z" style="left:'+lx+'px;top:'+(Y+h/2-lh/2+lh*z[1]-9)+'px">'+z[0]+'</span>').join(''):'')}).join('')}
+  function rotulos(vs){tags.innerHTML=vs.map(o=>{const d=o.dpr,X=o.x/d,Y=o.y/d,w=o.w/d,h=o.h/d,lw=o.lw/d,lh=o.lh/d,cx=o.cx/d,cy=o.cy/d;const lx=X+cx-lw/2+lw*.06;
+    return '<span class="dx-tag" style="left:'+(X+8)+'px;top:'+(Y+8)+'px">'+esc(o.nome)+'</span>'+(o.multi&&!flut?[['Longe',.2],['Meia distância',.52],['Perto',.84]].map(z=>'<span class="dx-tag z" style="left:'+lx+'px;top:'+(Y+cy-lh/2+lh*z[1]-9)+'px">'+z[0]+'</span>').join(''):'')}).join('')}
   let pronto=false;
   function quadro(){st.raf=0;const f=fonte();if(!f)return;if(st.cena==='camera'){if(!st.video||st.video.readyState<2){st.raf=requestAnimationFrame(quadro);return}G.fonte(st.video)}else if(!pronto){pronto=G.fonte(f)}
     const vs=vistas();G.desenhar(vs,(performance.now()-st.t0)/1000);
@@ -252,7 +253,14 @@ function montarCampo(box,modo){
     else if(b.dataset.f){st.sem=b.dataset.f;marcar();redesenhar()}});
   box.addEventListener('change',e=>{const t=e.target;if(t.dataset.k){st[t.dataset.k]=t.value;marcar();redesenhar()}
     else if(t.type==='file'&&t.files[0]){const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);st.img=c;pararCam();st.cena='foto';marcar();redesenhar(true)};im.src=URL.createObjectURL(t.files[0]);t.value=''}});
-  const ro=new ResizeObserver(()=>redesenhar());ro.observe(stage);
+  // a lente acompanha o mouse ou o dedo (como olhar por ela movendo a cabeça); desenha no máximo 1 vez por quadro
+  let vsAtual=[];
+  function mover(e){const r=cv.getBoundingClientRect();const d=cv.width/(r.width||1);const x=(e.clientX-r.left)*d,y=(e.clientY-r.top)*d;
+    const v=(vsAtual.length?vsAtual:vistas()).find(o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h);if(!v)return;
+    st.px=(x-v.x)/v.w;st.py=(y-v.y)/v.h;if(st.mvq)return;st.mvq=true;
+    requestAnimationFrame(()=>{st.mvq=false;const vs=vistas();vsAtual=vs;rotulos(vs);if(st.cena!=='camera'&&!flut&&pronto)G.desenhar(vs,(performance.now()-st.t0)/1000);else if(!st.raf)st.raf=requestAnimationFrame(quadro)})}
+  cv.addEventListener('pointermove',mover);cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}mover(e)});
+  const ro=new ResizeObserver(()=>{vsAtual=[];redesenhar()});ro.observe(stage);
   marcar();redesenhar(true);
   return ()=>{vivo=false;cancelAnimationFrame(st.raf);ro.disconnect();pararCam()}}
 
