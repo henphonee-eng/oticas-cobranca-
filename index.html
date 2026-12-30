@@ -3418,7 +3418,7 @@ function sheetOS(id){
    '<div class="sec"><h3>Longe</h3>'+tab('longe','Longe')+'<div class="grid2"><div class="field"><span>DP</span>'+f('dpL','DP longe')+'</div><div class="field"><span>Alt</span>'+f('altL','Altura longe')+'</div></div></div>'+
    '<div class="sec"><h3>Perto</h3>'+tab('perto','Perto')+'<div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="field"><span>Adição</span>'+f('adicao','Adição','+2,00')+'</div><div class="field"><span>DP</span>'+f('dpP','DP perto')+'</div><div class="field"><span>Alt</span>'+f('altP','Altura perto')+'</div></div></div>'+
    '<div class="grid2"><div class="field"><span>Tipo de lente</span>'+f('tipo','Tipo de lente')+'</div><div class="field"><span>Cor</span>'+f('cor','Cor')+'</div></div></div>';
-  return sheetShell('Ordem de serviço',body,'<button class="btn primary" data-act="osimprimir" data-v="'+id+'">Imprimir OS</button><button class="btn" data-act="ospdf" data-v="'+id+'">Baixar imagem (JPG)</button>');
+  return sheetShell('Ordem de serviço',body,'<button class="btn primary" data-act="osimprimir" data-v="'+id+'">Imprimir OS</button><button class="btn" data-act="ospdf" data-v="'+id+'">Baixar imagem (JPG)</button><button class="btn" data-act="ossalvar" data-v="'+id+'">Cadastrar OS (sem imprimir)</button>');
 }
 function osBlob(v){
   const D=ui.os&&ui.os._v===v.id?ui.os:osBase(v);const c=cfg(),cli=S.clientes[v.clienteId]||{nome:''};
@@ -6018,6 +6018,7 @@ Object.assign(A,{
   osimprimir(d){osGerar(d.v,true)},
   osbaixar(d){const v=osSubj(d.v);if(!v)return;ui.os=osBase(v);ui.os._v=d.v;osGerar(d.v,false)},
   ospdf(d){osGerar(d.v,false)},
+  ossalvar(d){const v=osSubj(d.v);if(!v||!ui.os||ui.os._v!==d.v)return;const o=JSON.parse(JSON.stringify(ui.os));delete o._v;v.os=o;if(v._c){v._c.os=o;persist('clientes',v._c.id)}else persist('vendas',v.id);ui.os=null;closeSheet();toast('OS '+(o.num||'')+' cadastrada. Ela fica na lista de Ordens de serviço para imprimir depois.');render()},
   osfiltro(d){ui.osF=d.f;ui.osSel={};osAtualizar()},
   osmarc(d){osMarcarMan([d.c],d.m==='1')},
   osmarcsel(d){osMarcarMan(Object.keys(ui.osSel||{}).filter(k=>ui.osSel[k]&&S.clientes[k]),d.m==='1');ui.osSel={};osAtualizar()},
