@@ -2706,7 +2706,7 @@ function fnGuess(nome,tp){const n=(String(nome||'')+' '+String(tp||'')).toUpperC
 const FN_CATS={popular:'Popular',semi:'Semi digital',digital:'Digital',todas:'Todos os fornecedores'};
 function fnNaCat(x,c){if(!c||c==='todas')return true;
   if(c==='popular')return ['Cahlentes','OptiPrime','Só Óculos Imperatriz','Vangold'].includes(x.d);
-  if(c==='semi')return ['RC','PH','Perego','Haytek'].includes(x.d)||/Espace|Kodak/i.test(x.m||'');
+  if(c==='semi')return ['RC','PH','Perego','Haytek'].includes(x.d)||/Espace|Kodak/i.test(x.m||'')||/haytek/i.test(x.n||'');
   if(c==='digital')return x.f==='Digital free form'||x.d==='StarVison';return true}
 function fnCatNome(nome){const n=String(nome||'').toUpperCase();return /SEMI|E?SPACE|KODAK/.test(n)?'semi':/DIGITAL|FREE ?FORM/.test(n)?'digital':/POL[UI]LAR|POPULAR/.test(n)?'popular':'todas'}
 const FNV_K=['t','f','i','tr'];
