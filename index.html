@@ -4303,7 +4303,7 @@ function premFuPesq(){
 }
 Object.assign(A,{fupesq(){ui.cs='pesq';ui.tab='campanhas';render()}});
 /* ----- WhatsApp automático (conector no computador da loja) ----- */
-const WA_TIPOS=[['boasvindas','Boas-vindas ao cadastrar o cliente'],['venda','Resumo da venda (valor e parcelas)'],['orcamento','Orçamento ao salvar'],['orc_valor','Orçamento: valor 3 dias antes da data do pagamento'],['orc_lembrete','Orçamento: lembrete 1 dia antes da data do pagamento'],['trafego','Tráfego Orgânico: oferta para empresas da região'],['recibo','Recibo quando a parcela é recebida'],['chegou','Aviso: seu óculos chegou'],['agradecimento','Agradecimento ao entregar'],['lembrete','Lembrete na véspera do vencimento'],['atraso','Parcela em atraso (1, 2, 4, 7, 10, 15 e 21 dias)'],['aniversario','Feliz aniversário'],['revisao','Revisão do grau (11 meses)'],['exame_conf','Exame de vista: confirmação ao agendar'],['exame_lembrete','Exame de vista: lembrete 24h depois de agendar'],['exame_dia','Exame de vista: no dia, 3 horas antes'],['followup','Meus follow-ups (botão WhatsApp)'],['avaliacao','Pedido de avaliação do cliente']];
+const WA_TIPOS=[['boasvindas','Boas-vindas ao cadastrar o cliente'],['venda','Resumo da venda (valor e parcelas)'],['orcamento','Orçamento ao salvar'],['orc_valor','Orçamento: valor 3 dias antes da data do pagamento'],['orc_lembrete','Orçamento: lembrete 1 dia antes da data do pagamento'],['trafego','Tráfego Orgânico: oferta para empresas da região'],['recibo','Recibo quando a parcela é recebida'],['chegou','Aviso: seu óculos chegou'],['agradecimento','Agradecimento ao entregar'],['lembrete','Lembrete na véspera do vencimento'],['vencimento','Parcela vence hoje'],['atraso','Parcela em atraso (1, 2, 4, 7, 10, 15 e 21 dias)'],['aniversario','Feliz aniversário'],['revisao','Revisão do grau (11 meses)'],['exame_conf','Exame de vista: confirmação ao agendar'],['exame_lembrete','Exame de vista: lembrete 24h depois de agendar'],['exame_dia','Exame de vista: no dia, 3 horas antes'],['followup','Meus follow-ups (botão WhatsApp)'],['avaliacao','Pedido de avaliação do cliente']];
 const WA_NOME={exame_conf:'Exame de vista: confirmação',exame_lembrete:'Exame de vista: lembrete',exame_dia:'Exame de vista: no dia (3h antes)',exame_resp:'Exame de vista: resposta',exame_faltou:'Exame de vista: faltou',exame_equipe:'Aviso de novo exame para a equipe',orc_followup:'Orçamento: follow-up',manual:'Mensagem da conversa'};WA_TIPOS.forEach(x=>WA_NOME[x[0]]=x[1]);
 const WA_ST={aprovar:['warn','Espera sua aprovação'],aguardando:['acc','Na fila'],enviando:['acc','Enviando'],enviada:['ok','Enviada'],falhou:['bad','Falhou'],cancelada:['','Cancelada'],expirada:['','Venceu o prazo']};
 const waDoc=()=>{if(!S.config.wa)S.config.wa={id:'wa',on:false,pausa:false,ini:'08:00',fim:'18:30',limite:30,modo:{}};if(!S.config.wa.modo)S.config.wa.modo={};return S.config.wa};
@@ -4360,7 +4360,7 @@ const WA_CAT=[
   ['equipe','Avisos para a equipe',['exame_equipe']],
   ['boasvindas','Boas-vindas',['boasvindas']],
   ['entregas','Entregas',['chegou','agradecimento']],
-  ['cobrar','Cobranças',['lembrete','atraso']],
+  ['cobrar','Cobranças',['lembrete','vencimento','atraso']],
   ['relacao','Relacionamento',['aniversario','revisao','avaliacao','followup']],
   ['trafego','Tráfego Orgânico',['trafego']]
 ];
@@ -4448,7 +4448,7 @@ Object.assign(A,{wacat(d){WA.cat=d.c;render()}});
 document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.wacfgbox){WA.cfgOpen=t.open;return}if(t&&t.dataset&&t.dataset.wqs){WA.sec=WA.sec||{};WA.sec[t.dataset.wqs]=t.open}},true);
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.id==='wa-q'){WA.q=t.value;const h=document.getElementById('wa-hist');if(h)h.innerHTML=waHistHtml()}});
 document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.wak){if(t.open)WA.aberto=t.dataset.wak;else if(WA.aberto===t.dataset.wak)WA.aberto=''}},true);
-const WA_SEC={boasvindas:['boasvindas'],cobrar:['lembrete','atraso'],aniversarios:['aniversario'],revisao:['revisao']};
+const WA_SEC={boasvindas:['boasvindas'],cobrar:['lembrete','vencimento','atraso'],aniversarios:['aniversario'],revisao:['revisao']};
 const waQ=(tipos,cid)=>(WA.fila||[]).filter(m=>tipos.includes(m.tipo)&&['aprovar','aguardando','enviando','enviada'].includes(m.status)&&(!cid||m.cliente_id===cid));
 function premBvFiltro(l){if(!waOn()||waModo('boasvindas')==='off')return l;return l.filter(c=>!waQ(['boasvindas'],c.id).length)}
 function premFuAuto(k,html){
