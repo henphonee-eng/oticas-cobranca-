@@ -2633,7 +2633,7 @@ function dlOpen(k){
   el._reset();
 }
 /* ===== Fornecedores: comparativo de lentes entre distribuidores (dados em /fornecedores.json, vindos da planilha) ===== */
-const FN={cat:'todas',arm:'normal',dados:null,err:'',carregando:false,f:{t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''},ord:'preco',lim:40};
+const FN={forn:'',fq:'',cat:'todas',arm:'normal',dados:null,err:'',carregando:false,f:{t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''},ord:'preco',lim:40};
 async function fnCarregar(){if(FN.carregando||FN.dados)return;FN.carregando=true;try{const r=await fetch('/fornecedores.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);FN.dados=await r.json()}catch(e){FN.err='Não consegui carregar a tabela de fornecedores ('+e.message+').'}FN.carregando=false;if(ui.tab==='fornecedores'||ui.tab==='lentes')render();if(ui.draft&&typeof renderItems==='function'&&document.getElementById('items')){renderItems();updateVenda()}}
 // Laboratório: custo do serviço para a lente (surfaçagem quando é bloco, montagem sempre; armação normal ou parafusada)
 function fnLabTxt(lb){if(!lb)return '';return lb.j?'Surfaçagem e montagem juntas: '+fnBrl(lb.j):(lb.s?'Surfaçagem: '+fnBrl(lb.s)+' · ':'')+'Montagem: '+fnBrl(lb.m)}
@@ -2690,9 +2690,25 @@ function viewFornecedores(){
     '<details style="margin-top:10px"><summary>Outros itens (serviços de laboratório e produtos fora da comparação)</summary><div class="bi-tbw" style="max-height:none"><table><thead><tr><th>Distribuidor</th><th>Item</th><th>Preço</th><th>Observação</th></tr></thead><tbody>'+FN.dados.outros.map(o=>'<tr><td>'+esc(o.d)+'</td><td>'+esc(o.n)+'</td><td>'+fnBrl(o.p)+'</td><td>'+esc(o.o||'-')+'</td></tr>').join('')+'</tbody></table></div></details>'+
     ((FN.dados.notas||[]).length?'<details style="margin-top:10px"><summary>Como ler os preços e premissas da planilha</summary><div class="card" style="gap:8px;margin-top:8px">'+FN.dados.notas.map(n=>'<p style="margin:0">'+(n[1]?'<b>'+esc(n[1])+':</b> ':'• ')+esc(n[2])+'</p>').join('')+'</div></details>':'')+
     '<p class="sub" style="margin-top:12px">Preços por par de lentes, da faixa de grau mais simples. Compare só lentes do mesmo formato: acabada, bloco e digital têm custos diferentes.</p>';
-  return pageHead('Fornecedores','Escolha a lente e veja o distribuidor mais barato')+rec+filtros+(lista||'<div class="card"><p class="sub" style="margin:0">Nenhuma lente com esses filtros. Tire algum filtro.</p></div>')+mais+extras;
+  return pageHead('Fornecedores','Escolha a lente e veja o distribuidor mais barato')+fnCatalogo()+rec+filtros+(lista||'<div class="card"><p class="sub" style="margin:0">Nenhuma lente com esses filtros. Tire algum filtro.</p></div>')+mais+extras;
 }
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.fn!==undefined){FN.f[t.dataset.fn]=t.value;FN.lim=40;render()}else if(t.dataset&&t.dataset.fnord){FN.ord=t.value;render()}else if(t.dataset&&t.dataset.fnarm){FN.arm=t.value;render()}else if(t.dataset&&t.dataset.fncat){FN.cat=t.value;FN.lim=40;render()}});
+// pesquisar pelo nome do fornecedor e ver todas as lentes cadastradas dele
+const fnNorm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function fnCatalogo(){const L=FN.dados.lentes,cont={};L.forEach(x=>cont[x.d]=(cont[x.d]||0)+1);const nomes=Object.keys(cont).sort((a,b)=>a.localeCompare(b,'pt'));
+  const q=fnNorm(FN.fq).trim();const sel=FN.forn?[FN.forn]:q?nomes.filter(n=>fnNorm(n).includes(q)):[];
+  let h='<div class="card" style="gap:10px;margin-bottom:14px"><b>Lentes de um fornecedor</b><div class="field" style="max-width:420px"><span>Pesquisar pelo nome do fornecedor</span><input type="search" id="fn-fq" value="'+esc(FN.fq)+'" placeholder="Ex.: Cahlentes, Haytek, StarVison" autocomplete="off"></div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:6px">'+nomes.map(n=>'<button class="fchip" data-act="fnforn" data-n="'+esc(n)+'" aria-pressed="'+(FN.forn===n)+'">'+esc(n)+' ('+cont[n]+')</button>').join('')+(FN.forn||FN.fq?'<button class="btn sm ghost" data-act="fnforn" data-n="">Fechar</button>':'')+'</div>';
+  if(sel.length){const ord={'Visão simples':0,'Multifocal':1,'Bifocal':2};
+    h+=sel.map(n=>{const it=L.filter(x=>x.d===n).sort((a,b)=>(ord[a.t]??9)-(ord[b.t]??9)||String(a.f).localeCompare(String(b.f),'pt')||String(a.i).localeCompare(String(b.i))||a.p-b.p);
+      const labs=(FN.dados.labs||[]).filter(o=>o.lab===n);
+      return '<div style="margin-top:6px"><b style="font-size:16px">'+esc(n)+'</b> <span class="sub">· '+plural(it.length,'lente cadastrada','lentes cadastradas')+((FN.dados.datas||{})[n]?' · tabela de '+esc(FN.dados.datas[n]):'')+'</span>'+
+        '<div class="bi-tbw" style="max-height:none;margin-top:6px"><table><thead><tr><th>Tipo</th><th>Formato</th><th>Índice</th><th>Tratamento</th><th>Produto</th><th>Preço (par)</th><th>Máx.</th><th>Observação</th></tr></thead><tbody>'+
+        it.map(x=>'<tr><td>'+esc(x.t)+'</td><td>'+esc(x.f)+'</td><td>'+esc(x.i)+'</td><td>'+esc(x.tr)+'</td><td>'+esc(x.n)+(x.m?'<div class="sub" style="margin:0">'+esc(x.m)+'</div>':'')+'</td><td><b>'+fnBrl(x.p)+'</b></td><td>'+(x.px?fnBrl(x.px):'-')+'</td><td>'+esc(x.o||'-')+'</td></tr>').join('')+'</tbody></table></div>'+
+        (labs.length?'<div class="sub" style="margin:8px 0 0"><b>'+esc(n)+' também é laboratório:</b> '+labs.map(o=>esc(o.n)+' '+fnBrl(o.p)).join(' · ')+'</div>':'')+'</div>'}).join('');
+  }else if(q)h+='<p class="sub" style="margin:0">Nenhum fornecedor com esse nome.</p>';
+  return h+'</div>'}
+let fnFQ=0;document.addEventListener('input',e=>{const t=e.target;if(t.id!=='fn-fq')return;clearTimeout(fnFQ);fnFQ=setTimeout(()=>{FN.fq=t.value;FN.forn='';render();const n=document.getElementById('fn-fq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},300)});
 let fnQT=0;document.addEventListener('input',e=>{const t=e.target;if(t.id!=='fn-q')return;clearTimeout(fnQT);fnQT=setTimeout(()=>{FN.f.q=t.value.trim();FN.lim=40;render();const n=document.getElementById('fn-q');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350)});
 // ===== Custo do fornecedor na venda: adivinha a lente pelo nome, deixa ajustar e mostra o mais barato + laboratório
 function fnGuess(nome,tp){const n=(String(nome||'')+' '+String(tp||'')).toUpperCase();
@@ -4534,6 +4550,7 @@ async wadisparo(){
 }});
 Object.assign(A,{async contasnotif(){try{const r=await Notification.requestPermission();toast(r==='granted'?'Aviso no celular ativado':'O navegador não liberou os avisos');render()}catch(e){toast('Este navegador não aceita avisos')}}});
 Object.assign(A,{fnlimpar(){FN.f={t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''};FN.lim=40;render()},fnmais(){FN.lim+=40;render()}});
+Object.assign(A,{fnforn(d){FN.forn=d.n||'';if(!d.n)FN.fq='';render()}});
 function viewWa(){
   waGarante();const f=premFuWa();
   return pageHead('WhatsApp Automático','Mensagens que saem sozinhas pelo WhatsApp da ótica, de um programa no computador da loja')+premWaAjustes()+disparoHtml()+'<div class="panel" style="margin-top:16px"><div class="sh" style="margin-top:0"><h2>Fila de mensagens</h2><span class="sub num">'+(f?f.n:0)+'</span></div>'+(f?f.html:'')+'</div>';
