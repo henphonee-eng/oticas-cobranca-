@@ -1644,7 +1644,7 @@ async function entrar(session){
   ]);
   IS_ADMIN=ADM_MODE&&!!(ar&&ar.data===true);
   if(ADM_MODE){
-    if(!IS_ADMIN){await sb.auth.signOut();SESSION=null;authChecked=true;gateNote='Esta conta não tem acesso à administração.';gateKey='';render();return}
+    if(!IS_ADMIN){await sb.auth.signOut({scope:'local'});SESSION=null;authChecked=true;gateNote='Esta conta não tem acesso à administração.';gateKey='';render();return}
     OTICA=null;ROLE='admin';ui.tab=admTabInicial();last=Date.now();gateNote='';gateKey='';ready=true;syncState='cloud';render();return;
   }
   const ms=((mr&&mr.data)||[]).filter(m=>m.oticas);
@@ -1661,7 +1661,7 @@ async function entrar(session){
     OTICA=null;ROLE='admin';ui.tab=admTabInicial();last=Date.now();gateNote='';gateKey='';ready=true;syncState='cloud';render();return;
   }
   const msg=pick?'Esta conta está desativada. Fale com o suporte do sistema.':'Este e-mail não está ligado a nenhuma ótica.';
-  await sb.auth.signOut();SESSION=null;authChecked=true;gateNote=msg;gateKey='';render();
+  await sb.auth.signOut({scope:'local'});SESSION=null;authChecked=true;gateNote=msg;gateKey='';render();
 }
 async function doLogin(f){
   const btn=f.querySelector('button[type=submit]');if(btn)btn.disabled=true;
@@ -1672,7 +1672,7 @@ async function doLogin(f){
 }
 async function logout(msg,silent){
   const eraSaindo=sessSaindo;sessSaindo=true; // a saída manual não deve virar o aviso de "sessão expirou"
-  try{await sb.auth.signOut()}catch(e){}
+  try{await sb.auth.signOut({scope:'local'})}catch(e){}
   if(chan){try{sb.removeChannel(chan)}catch(e){}chan=null}
   if(typeof wcSair==='function')wcSair();
   SESSION=null;OTICA=null;IS_ADMIN=false;ROLE='dono';ready=false;S.clientes={};S.vendas={};S.lentes={};S.config={};

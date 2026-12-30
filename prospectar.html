@@ -1355,7 +1355,7 @@ document.addEventListener('click',async e=>{
     case 'resdias':{st.resDias=+d.d||7;return render()}
     case 'agretomar':{const l=st.leads.find(x=>x.id===d.id);if(!l)return;await upd(l.id,{ag_estado:null,historico:hist(l,'Agente de vendas retomado nesta conversa')});return toast('O agente volta a responder esta empresa')}
     case 'entrar':{const r=await sb.auth.signInWithPassword({email:$('#g-e').value.trim(),password:$('#g-p').value});if(r.error){$('#g-err').textContent='E-mail ou senha incorretos.';return}return boot()}
-    case 'sair':await sb.auth.signOut();st.user=false;st.loaded=false;return render();
+    case 'sair':await sb.auth.signOut({scope:'local'});st.user=false;st.loaded=false;return render();
     case 'buscar':st.q=$('#q').value;return buscar(false);
     case 'mais':return buscarMais();
     case 'add':return addSel();
