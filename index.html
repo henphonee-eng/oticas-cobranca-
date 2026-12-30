@@ -2793,7 +2793,7 @@ function renderSheet(){
   if(!s){el.innerHTML='';el.dataset.key='';document.documentElement.classList.remove('lock');return}
   const key=s.kind+(s.id||'');const old=el.querySelector('.sheet-body');const top=(old&&el.dataset.key===key)?old.scrollTop:0;
   let html=null;
-  if(s.kind==='venda')html=sheetVenda(s.id);else if(s.kind==='os')html=sheetOS(s.id);else if(s.kind==='fup')html=sheetFup();else if(s.kind==='nova')html=sheetNova();else if(s.kind==='cliente')html=sheetCliente(s.id);else if(s.kind==='cliente-ok')html=sheetClienteOk(s.id);else if(s.kind==='mais')html=sheetMais();else if(s.kind==='hist')html=sheetHist();else if(s.kind==='recibo')html=sheetRecibo(s);else if(s.kind==='pagorc')html=sheetPagOrc(s);else if(s.kind==='pagparc')html=sheetPagParc(s);else if(s.kind==='vdatas')html=sheetDatas(s);else if(s.kind==='finedit')html=sheetFinEdit();else if(s.kind==='juros')html=sheetJuros(s);else if(s.kind==='vendedor')html=sheetVend();else if(s.kind==='finpag')html=sheetFinPag(s);else if(s.kind==='relatorio')html=sheetRelatorio();else if(s.kind==='adm')html=sheetAdm();else if(s.kind==='admok')html=sheetAdmOk();
+  if(s.kind==='venda')html=sheetVenda(s.id);else if(s.kind==='os')html=sheetOS(s.id);else if(s.kind==='osnova')html=sheetOSNova();else if(s.kind==='fup')html=sheetFup();else if(s.kind==='nova')html=sheetNova();else if(s.kind==='cliente')html=sheetCliente(s.id);else if(s.kind==='cliente-ok')html=sheetClienteOk(s.id);else if(s.kind==='mais')html=sheetMais();else if(s.kind==='hist')html=sheetHist();else if(s.kind==='recibo')html=sheetRecibo(s);else if(s.kind==='pagorc')html=sheetPagOrc(s);else if(s.kind==='pagparc')html=sheetPagParc(s);else if(s.kind==='vdatas')html=sheetDatas(s);else if(s.kind==='finedit')html=sheetFinEdit();else if(s.kind==='juros')html=sheetJuros(s);else if(s.kind==='vendedor')html=sheetVend();else if(s.kind==='finpag')html=sheetFinPag(s);else if(s.kind==='relatorio')html=sheetRelatorio();else if(s.kind==='adm')html=sheetAdm();else if(s.kind==='admok')html=sheetAdmOk();
   if(html===null){ui.sheet=null;renderSheet();return}
   document.documentElement.classList.add('lock');
   el.innerHTML=html;
@@ -3538,7 +3538,7 @@ function osGerar(id,imprimir){
 function osAtualizar(){const el=$('#oslist');if(el)el.innerHTML=osLista()}
 function osClientes(todas){
   const q=(ui.osQ||'').trim().toLowerCase(),f=todas?'todas':(ui.osF||'novas');
-  return Object.values(S.clientes).map(c=>{const r=(c.receitas||[]).filter(x=>!receitaVazia(x)).sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0];return r?{c:c,r:r}:null}).filter(x=>x&&(!q||cliBusca(x.c,q))&&(f==='todas'||(f==='baixadas')===osFoiBaixada(x.c))).sort((a,b)=>nomeUsa(a.c).localeCompare(nomeUsa(b.c)));
+  return Object.values(S.clientes).map(c=>{const r=(c.receitas||[]).filter(x=>!receitaVazia(x)).sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0];return r||c.os?{c:c,r:r||null}:null}).filter(x=>x&&(!q||cliBusca(x.c,q))&&(f==='todas'||(f==='baixadas')===osFoiBaixada(x.c))).sort((a,b)=>nomeUsa(a.c).localeCompare(nomeUsa(b.c)));
 }
 function osLista(){
   const tudo=osClientes(true),l=osClientes();ui.osSel=ui.osSel||{};const f=ui.osF||'novas';
@@ -3555,15 +3555,24 @@ function osLista(){
   return filtros+barra+'<div class="gridlist">'+l.map(x=>'<div class="card"><div class="sale-top"><label style="display:flex;align-items:center;gap:8px;min-width:0"><input type="checkbox" data-ossel="'+x.c.id+'"'+(ui.osSel[x.c.id]?' checked':'')+' aria-label="Selecionar a OS de '+esc(nomeUsa(x.c))+'" style="width:20px;height:20px;flex:none"><button class="link" data-act="editcliente" data-c="'+x.c.id+'">'+esc(nomeUsa(x.c))+demoTag(x.c)+'</button></label>'+(x.c.os?'<span class="chip ok">OS '+esc(x.c.os.num||'')+'</span>':'')+'</div>'+
     (ehCrianca(x.c)?'<div class="meta">Responsável: '+esc(x.c.nome)+'</div>':'')+
     (osFoiBaixada(x.c)?'<div class="meta"><b>'+(x.c.osBaixa.manual?'Marcada como baixada em ':'Baixada em ')+esc(osQuando(x.c.osBaixa.em))+'</b> · pode baixar de novo quando quiser</div>':'<div class="meta"><b style="color:var(--accent)">Nova, ainda não baixada</b></div>')+
-    '<div class="meta">Receita de '+fmtDate(x.r.data)+(x.r.medico?' · '+esc(x.r.medico):'')+'</div>'+
-    '<div class="meta num">OD '+esc(g(x.r.od))+' · OE '+esc(g(x.r.oe))+(x.r.adicao?' · Adição '+esc(x.r.adicao):'')+'</div>'+
+    (x.r?'<div class="meta">Receita de '+fmtDate(x.r.data)+(x.r.medico?' · '+esc(x.r.medico):'')+'</div>'+
+    '<div class="meta num">OD '+esc(g(x.r.od))+' · OE '+esc(g(x.r.oe))+(x.r.adicao?' · Adição '+esc(x.r.adicao):'')+'</div>':'<div class="meta">OS feita sem venda, com o grau preenchido na própria OS</div>')+
     '<div class="acts" style="justify-content:flex-start"><button class="btn sm primary" data-act="osabrir" data-v="c:'+x.c.id+'">Imprimir OS</button><button class="btn sm" data-act="osbaixar" data-v="c:'+x.c.id+'">Baixar imagem (JPG)</button>'+
     (osFoiBaixada(x.c)?'<button class="btn sm ghost" data-act="osmarc" data-c="'+x.c.id+'" data-m="0">Voltar para novas</button>':'<button class="btn sm ghost" data-act="osmarc" data-c="'+x.c.id+'" data-m="1">Marcar como baixada</button>')+'</div></div>').join('')+'</div>';
 }
+function osnLista(){const q=String((ui.osn||{}).q||'').trim().toLowerCase();if(!q)return '<p class="sub" style="margin:0">Digite o nome para achar o cliente.</p>';
+  const l=Object.values(S.clientes).filter(c=>cliBusca(c,q)).sort((a,b)=>nomeUsa(a).localeCompare(nomeUsa(b))).slice(0,20);
+  if(!l.length)return '<p class="sub" style="margin:0">Nenhum cliente com esse nome. Cadastre abaixo.</p>';
+  return '<div style="display:grid;gap:6px">'+l.map(c=>'<button class="btn" style="justify-content:flex-start;text-align:left" data-act="osnovacli" data-c="'+c.id+'">'+esc(nomeUsa(c))+(c.whatsapp?' <span class="meta" style="margin-left:6px">'+esc(c.whatsapp)+'</span>':'')+'</button>').join('')+'</div>'}
+function sheetOSNova(){const n=ui.osn||{};
+  const body='<div class="sec"><h3>Cliente que já tem cadastro</h3><div class="field"><input id="q-osn" type="search" placeholder="Buscar cliente pelo nome" value="'+esc(n.q||'')+'" aria-label="Buscar cliente"></div><div id="osnlist">'+osnLista()+'</div></div>'+
+    '<div class="sec"><h3>Cliente novo</h3><p class="sub" style="margin:0 0 8px">Cadastra só com o nome (o WhatsApp é opcional) e abre a OS para você preencher o grau.</p><div class="grid2"><div class="field"><span>Nome</span><input type="text" data-osn="nome" value="'+esc(n.nome||'')+'" autocomplete="off"></div><div class="field"><span>WhatsApp (opcional)</span><input type="tel" inputmode="tel" data-osn="tel" value="'+esc(n.tel||'')+'"></div></div></div>';
+  return sheetShell('Nova ordem de serviço',body,'<button class="btn primary" data-act="osnovacad">Cadastrar e abrir a OS</button>')}
 function viewOS(){
   const n=Object.values(S.clientes).filter(c=>(c.receitas||[]).some(r=>!receitaVazia(r))).length;
   return pageHead('Ordens de serviço',plural(n,'cliente com grau cadastrado','clientes com grau cadastrado'))+
   '<p class="sub" style="margin-bottom:12px">Aqui aparecem os clientes que têm grau na receita. Toque em Imprimir OS para conferir os dados, ajustar o que precisar e imprimir.</p>'+
+  '<div style="margin-bottom:14px"><button class="btn primary" data-act="osnova">+ Nova OS (sem venda)</button></div>'+
   '<div class="field" style="margin-bottom:14px;max-width:420px"><input id="q-os" type="search" placeholder="Buscar cliente" value="'+esc(ui.osQ||'')+'" aria-label="Buscar cliente"></div><div id="oslist">'+osLista()+'</div>';
 }
 const csvCell=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"';
@@ -6003,6 +6012,9 @@ function markContact(d){
 }
 Object.assign(A,{
   osabrir(d){ui.os=null;ui.sheet={kind:'os',id:d.v};renderSheet()},
+  osnova(){ui.osn={q:'',nome:'',tel:''};ui.sheet={kind:'osnova'};renderSheet()},
+  osnovacli(d){if(!S.clientes[d.c])return;ui.os=null;ui.sheet={kind:'os',id:'c:'+d.c};renderSheet()},
+  osnovacad(){const n=ui.osn||{};if(!String(n.nome||'').trim()){toast('Digite o nome do cliente');return}const cl=makeCliente({nome:n.nome,whatsapp:n.tel||'',cpf:'',endereco:'',nascimento:'',receitas:[]});S.clientes[cl.id]=cl;persist('clientes',cl.id);ui.os=null;ui.sheet={kind:'os',id:'c:'+cl.id};renderSheet();toast('Cliente cadastrado. Preencha o grau na OS.')},
   osimprimir(d){osGerar(d.v,true)},
   osbaixar(d){const v=osSubj(d.v);if(!v)return;ui.os=osBase(v);ui.os._v=d.v;osGerar(d.v,false)},
   ospdf(d){osGerar(d.v,false)},
@@ -6056,6 +6068,8 @@ function onField(e){
   if(ch&&t.dataset.lente!==undefined&&ui.draft){const it=ui.draft.itens[+t.dataset.lente];const l=S.lentes[t.value];it.lenteId=l?l.id:'';it.nome=l?l.nome:'';it.valor=l?centsToStr(l.valor):'';it.fx=null;it.forn=null;renderItems();updateVenda()}
   if(t.id==='q-v'){ui.vQuery=t.value;$('#vlist').innerHTML=vendasList()}
   if(t.id==='q-os'){if(ch)return;ui.osQ=t.value;$('#oslist').innerHTML=osLista();return}
+  if(t.id==='q-osn'){if(ch)return;ui.osn=ui.osn||{};ui.osn.q=t.value;const el=$('#osnlist');if(el)el.innerHTML=osnLista();return}
+  if(t.dataset&&t.dataset.osn){ui.osn=ui.osn||{};ui.osn[t.dataset.osn]=t.value;return}
   if(t.dataset.ossel!==undefined){if(!ch)return;ui.osSel=ui.osSel||{};if(t.checked)ui.osSel[t.dataset.ossel]=1;else delete ui.osSel[t.dataset.ossel];$('#oslist').innerHTML=osLista();return}
   if(t.id==='q-c'){ui.cQuery=t.value;$('#clist').innerHTML=clientesList()}
   if(t.id==='q-l'){ui.lQuery=t.value;$('#llist').innerHTML=lentesList()}
