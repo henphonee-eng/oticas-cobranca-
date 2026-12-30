@@ -3524,6 +3524,9 @@ async function osWord(){
   finally{if($('#oslist'))$('#oslist').innerHTML=osLista()}
 }
 /* OS baixada: guarda quando foi baixada/impressa; se chegar receita mais nova, ela volta a ser "nova" */
+// dias em que a OS do cliente foi gerada: OS salva/impressa, baixada, grau novo cadastrado ou cliente cadastrado
+function osDias(c){const d=new Set();const ad=t=>{if(!t)return;const x=typeof t==='number'?new Date(t):String(t).length===10?null:new Date(t);if(x&&!isNaN(x))d.add(ymd(x));else if(String(t).length===10)d.add(String(t))};
+  ad(c.os&&c.os.em);ad(c.osBaixa&&c.osBaixa.em);ad(c.criadoEm);(c.receitas||[]).forEach(r=>{if(!receitaVazia(r)){ad(r.criadoEm);ad(r.data)}});return d}
 function osUltRec(c){const r=(c&&c.receitas||[]).filter(x=>!receitaVazia(x)).sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0];return r&&r.data||''}
 function osMarcar(v){if(!v)return;const em=new Date().toISOString();
   if(v._c){v._c.osBaixa={em:em,rec:osUltRec(v._c)};persist('clientes',v._c.id)}
@@ -3535,7 +3538,7 @@ function osQuando(iso){try{const d=new Date(iso);return d.toLocaleDateString('pt
 function osGerar(id,imprimir){
   const v=osSubj(id);if(!v)return;
   if(!window.jspdf){toast('O gerador de PDF não carregou. Recarregue a página.');return}
-  if(ui.os&&ui.os._v===id){const o=JSON.parse(JSON.stringify(ui.os));delete o._v;v.os=o;if(v._c){v._c.os=o;persist('clientes',v._c.id)}else persist('vendas',v.id)}
+  if(ui.os&&ui.os._v===id){const o=JSON.parse(JSON.stringify(ui.os));delete o._v;o.em=(v.os&&v.os.em)||new Date().toISOString();v.os=o;if(v._c){v._c.os=o;persist('clientes',v._c.id)}else persist('vendas',v.id)}
   const blob=osBlob(v);const cli=S.clientes[v.clienteId]||{};
   if(imprimir){const url=URL.createObjectURL(blob);const w=window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000);if(w){osMarcar(v);osAtualizar();toast('OS aberta para imprimir');return}}
   const nome='OS_'+slug(cli.nome||'cliente')+'_'+(v.os&&v.os.num||'');
@@ -3548,19 +3551,19 @@ function osGerar(id,imprimir){
 function osAtualizar(){const el=$('#oslist');if(el)el.innerHTML=osLista()}
 function osClientes(todas){
   const q=(ui.osQ||'').trim().toLowerCase(),f=todas?'todas':(ui.osF||'novas');
-  return Object.values(S.clientes).map(c=>{const r=(c.receitas||[]).filter(x=>!receitaVazia(x)).sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0];return r||c.os?{c:c,r:r||null}:null}).filter(x=>x&&(!q||cliBusca(x.c,q))&&(f==='todas'||(f==='baixadas')===osFoiBaixada(x.c))).sort((a,b)=>nomeUsa(a.c).localeCompare(nomeUsa(b.c)));
+  return Object.values(S.clientes).map(c=>{const r=(c.receitas||[]).filter(x=>!receitaVazia(x)).sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0];return r||c.os?{c:c,r:r||null}:null}).filter(x=>x&&(!q||cliBusca(x.c,q))&&(f==='todas'||(f==='hoje'||f==='ontem'?osDias(x.c).has(f==='hoje'?todayStr():addDays(todayStr(),-1)):(f==='baixadas')===osFoiBaixada(x.c)))).sort((a,b)=>nomeUsa(a.c).localeCompare(nomeUsa(b.c)));
 }
 function osLista(){
   const tudo=osClientes(true),l=osClientes();ui.osSel=ui.osSel||{};const f=ui.osF||'novas';
   const nB=tudo.filter(x=>osFoiBaixada(x.c)).length;
-  const filtros=tudo.length?'<div class="filters" style="margin-bottom:12px">'+[['novas','Novas para baixar',tudo.length-nB],['baixadas','Já baixadas',nB],['todas','Todas',tudo.length]].map(c=>'<button class="fchip" data-act="osfiltro" data-f="'+c[0]+'" aria-pressed="'+(f===c[0])+'">'+c[1]+' ('+c[2]+')</button>').join('')+'</div>':'';
+  const filtros=tudo.length?'<div class="filters" style="margin-bottom:12px">'+[['novas','Novas para baixar',tudo.length-nB],['baixadas','Já baixadas',nB],['todas','Todas',tudo.length],['hoje','Hoje',tudo.filter(x=>osDias(x.c).has(todayStr())).length],['ontem','Ontem',tudo.filter(x=>osDias(x.c).has(addDays(todayStr(),-1))).length]].map(c=>'<button class="fchip" data-act="osfiltro" data-f="'+c[0]+'" aria-pressed="'+(f===c[0])+'">'+c[1]+' ('+c[2]+')</button>').join('')+'</div>':'';
   const nSel=Object.keys(ui.osSel).filter(k=>ui.osSel[k]&&S.clientes[k]).length;
   const barra=!l.length?'':'<div class="card" style="margin-bottom:12px"><b>Imprimir várias OS</b><div class="meta">Marque as ordens de serviço e baixe um arquivo do Word com duas OS por folha.</div><div style="display:flex;flex-direction:row;gap:8px;flex-wrap:wrap;justify-content:flex-start;margin-top:10px">'+
     '<button class="btn sm" data-act="osseltodas">Selecionar todas</button>'+(nSel?'<button class="btn sm" data-act="osseltira">Limpar seleção</button>':'')+
     '<button class="btn sm primary" data-act="osword"'+(nSel?'':' disabled')+'>Baixar no Word'+(nSel?' ('+nSel+(nSel===1?' OS, 1 folha)':' OS, '+Math.ceil(nSel/2)+(Math.ceil(nSel/2)===1?' folha)':' folhas)')):'')+'</button>'+
     (nSel?(f==='baixadas'?'<button class="btn sm" data-act="osmarcsel" data-m="0">Voltar selecionadas para novas</button>':'<button class="btn sm" data-act="osmarcsel" data-m="1">Marcar selecionadas como baixadas</button>'):'')+'</div></div>';
   if(!tudo.length&&!(ui.osQ||'').trim())return '<div class="empty">'+GLASSES+'<h3>Nenhum cliente com grau cadastrado</h3><p>Cadastre o grau na ficha do cliente (receita) para poder imprimir a ordem de serviço aqui.</p></div>';
-  if(!l.length)return filtros+'<div class="empty">'+GLASSES+(ui.osQ&&ui.osQ.trim()&&!tudo.length?'<h3>Nenhum cliente encontrado</h3><p>Confira o nome digitado na busca.</p>':f==='novas'?'<h3>Nenhuma OS nova</h3><p>Todas as ordens de serviço já foram baixadas. Quando você cadastrar o grau de um cliente, ou uma receita nova, a OS aparece aqui.</p>':'<h3>Nenhuma OS baixada ainda</h3><p>As ordens de serviço que você baixar ou imprimir passam a aparecer aqui.</p>')+'</div>';
+  if(!l.length)return filtros+'<div class="empty">'+GLASSES+(ui.osQ&&ui.osQ.trim()&&!tudo.length?'<h3>Nenhum cliente encontrado</h3><p>Confira o nome digitado na busca.</p>':f==='hoje'||f==='ontem'?'<h3>Nenhuma OS de '+(f==='hoje'?'hoje':'ontem')+'</h3><p>Aqui aparecem as OS criadas, impressas ou baixadas no dia, e os clientes com grau cadastrado nesse dia.</p>':f==='novas'?'<h3>Nenhuma OS nova</h3><p>Todas as ordens de serviço já foram baixadas. Quando você cadastrar o grau de um cliente, ou uma receita nova, a OS aparece aqui.</p>':'<h3>Nenhuma OS baixada ainda</h3><p>As ordens de serviço que você baixar ou imprimir passam a aparecer aqui.</p>')+'</div>';
   const g=(o)=>{o=o||{};return [o.esf,o.cil,o.eixo].filter(Boolean).join(' / ')||'-'};
   return filtros+barra+'<div class="gridlist">'+l.map(x=>'<div class="card"><div class="sale-top"><label style="display:flex;align-items:center;gap:8px;min-width:0"><input type="checkbox" data-ossel="'+x.c.id+'"'+(ui.osSel[x.c.id]?' checked':'')+' aria-label="Selecionar a OS de '+esc(nomeUsa(x.c))+'" style="width:20px;height:20px;flex:none"><button class="link" data-act="editcliente" data-c="'+x.c.id+'">'+esc(nomeUsa(x.c))+demoTag(x.c)+'</button></label>'+(x.c.os?'<span class="chip ok">OS '+esc(x.c.os.num||'')+'</span>':'')+'</div>'+
     (ehCrianca(x.c)?'<div class="meta">Responsável: '+esc(x.c.nome)+'</div>':'')+
@@ -6028,7 +6031,7 @@ Object.assign(A,{
   osimprimir(d){osGerar(d.v,true)},
   osbaixar(d){const v=osSubj(d.v);if(!v)return;ui.os=osBase(v);ui.os._v=d.v;osGerar(d.v,false)},
   ospdf(d){osGerar(d.v,false)},
-  ossalvar(d){const v=osSubj(d.v);if(!v||!ui.os||ui.os._v!==d.v)return;const o=JSON.parse(JSON.stringify(ui.os));delete o._v;v.os=o;if(v._c){v._c.os=o;persist('clientes',v._c.id)}else persist('vendas',v.id);ui.os=null;closeSheet();toast('OS '+(o.num||'')+' cadastrada. Ela fica na lista de Ordens de serviço para imprimir depois.');render()},
+  ossalvar(d){const v=osSubj(d.v);if(!v||!ui.os||ui.os._v!==d.v)return;const o=JSON.parse(JSON.stringify(ui.os));delete o._v;o.em=(v.os&&v.os.em)||new Date().toISOString();v.os=o;if(v._c){v._c.os=o;persist('clientes',v._c.id)}else persist('vendas',v.id);ui.os=null;closeSheet();toast('OS '+(o.num||'')+' cadastrada. Ela fica na lista de Ordens de serviço para imprimir depois.');render()},
   osfiltro(d){ui.osF=d.f;ui.osSel={};osAtualizar()},
   osmarc(d){osMarcarMan([d.c],d.m==='1')},
   osmarcsel(d){osMarcarMan(Object.keys(ui.osSel||{}).filter(k=>ui.osSel[k]&&S.clientes[k]),d.m==='1');ui.osSel={};osAtualizar()},
