@@ -2437,8 +2437,53 @@ function aguardList(){
     return '<article class="row"><div class="row-main"><button class="link" data-act="openvenda" data-v="'+v.id+'">'+esc(c.nome)+demoTag(v)+'</button><div class="meta">'+esc(itensTxt(v))+' · '+fmtDate(v.data)+' · '+plano+'</div>'+pgDataChip(v)+'</div><div class="row-side"><div class="amt">'+brl(v.total)+'</div><div class="acts">'+orcFuBtn(v,c)+(href?'<a class="btn sm" target="_blank" rel="noopener" href="'+href+'">Orçamento</a>':'')+'<button class="btn sm" data-act="editvenda" data-v="'+v.id+'">Editar</button><button class="btn sm danger'+(ui.confirm==='orcdel'+v.id?' armed':'')+'" data-act="orcdel" data-v="'+v.id+'">'+(ui.confirm==='orcdel'+v.id?'Toque de novo para excluir':'Excluir')+'</button><button class="btn sm primary" data-act="pagarorc" data-v="'+v.id+'">Marcar como pago</button></div></div></article>';
   }).join('')+'</div>';
 }
+// ===== Orçamento de lentes: compara popular, semi digital e digital, explica tratamentos e manda no WhatsApp
+const OL_CAT={popular:['🟢','Lente Popular (convencional)','Tecnologia convencional, com o melhor preço. Atende bem o dia a dia, mas o campo de visão nítido é mais estreito e nas bordas a imagem pode distorcer um pouco.','No multifocal, o corredor de visão é estreito: para enxergar dos lados é preciso virar mais a cabeça, e a adaptação leva mais tempo.'],
+  semi:['🔵','Lente Semi digital','Fabricada com processo mais moderno: campo de visão mais amplo, mais nitidez e menos distorção nas laterais do que a popular. Mais conforto no uso diário.','No multifocal, o corredor é mais largo e a adaptação é mais fácil e rápida.'],
+  digital:['🟣','Lente Digital (free form)','A mais avançada: feita ponto a ponto no grau exato de cada olho. Nitidez em toda a lente, campo de visão amplo, quase sem distorção nas laterais e o máximo de conforto.','No multifocal, a passagem de longe para perto é suave e a adaptação é a mais rápida.']};
+const OL_TR=[['ar',/ANTIRR|(^|[^A-Z])AR([^A-Z]|$)|CRIZAL/,'✨ *Antirreflexo*: tira os reflexos da lente, melhora a visão à noite e ao dirigir, e deixa a lente quase invisível nas fotos.'],
+  ['blue',/BLUE|AZUL/,'💙 *Filtro de luz azul*: protege da luz das telas (celular, computador e TV) e diminui o cansaço visual.'],
+  ['foto',/FOTO|TRANSIT|AC+LIMAT|SENSITY/,'🌤️ *Fotossensível*: escurece no sol e clareia em lugares fechados. É óculos de grau e de sol em um só.']];
+const olCat=n=>{const c=fnCatNome(n);return c==='todas'?'popular':c};
+const olMulti=it=>/MULT|PROGRESS/i.test((it.orig||'')+' '+it.nome);
+// nome bonito para o cliente: tira o código da frente e a categoria, e escreve por extenso
+function olNomeCli(n){let t=String(n||'').replace(/^\s*\d+\s*-\s*/,'').replace(/[-–]?\s*(SEMI ?DIGITAL|DIGITAL|POL[UI]LAR|POPULAR)\s*$/i,'').trim();
+  t=t.replace(/\bMULT(I|IFOCAL)?\b/i,'Multifocal').replace(/\bVS\b/i,'Visão simples').replace(/\bFOTO\b/i,'Fotossensível').replace(/\bAR\b/i,'Antirreflexo').replace(/\bBLUE\b/i,'Filtro azul').replace(/\s+/g,' ');
+  return t.split(' ').map(w=>/^\d/.test(w)?w:w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(' ')}
+function olTexto(){const o=ui.ol||{},c=o.cid?S.clientes[o.cid]:null,nome=(c?c.nome:o.nome)||'',pn=String(nome).trim().split(/\s+/)[0]||'';const it=(o.itens||[]).filter(x=>x.nome);
+  const arm=parseMoney(o.arm||''),ordem={popular:0,semi:1,digital:2};const L=it.slice().sort((a,b)=>ordem[a.cat]-ordem[b.cat]||parseMoney(a.valor)-parseMoney(b.valor));
+  const otica=(cfg()&&cfg().nome)||(OTICA&&OTICA.nome)||'nossa ótica';const multi=L.some(olMulti);
+  let t='Olá'+(pn?', '+pn.charAt(0).toUpperCase()+pn.slice(1).toLowerCase():'')+'! 👋 Aqui é da '+otica+'.\n\nPreparamos as opções de lentes para você comparar com calma. 👓\n';
+  const cats=[...new Set(L.map(x=>x.cat))];
+  cats.forEach(k=>{const C=OL_CAT[k];t+='\n'+C[0]+' *'+C[1]+'*\n'+C[2]+(L.some(x=>x.cat===k&&olMulti(x))?' '+C[3]:'')+'\n';
+    L.filter(x=>x.cat===k).forEach(x=>{const v=parseMoney(x.valor);t+='• '+x.nome+': *'+brl(v)+'*'+(arm?' (com a armação: '+brl(v+arm)+')':'')+'\n'})});
+  const trs=OL_TR.filter(([,re])=>L.some(x=>re.test(String(x.orig||x.nome).toUpperCase())||re.test(String(x.nome).toUpperCase())||(x.nome.match(/Antirreflexo/i)&&re.source.includes('ANTIRR'))||(x.nome.match(/Fotossens/i)&&re.source.includes('FOTO'))||(x.nome.match(/Filtro azul/i)&&re.source.includes('AZUL'))));
+  if(trs.length)t+='\n*Tratamentos das lentes:*\n'+trs.map(x=>x[2]).join('\n')+'\n';
+  if(cats.length>1)t+='\n📈 Da popular para a semi digital e para a digital, muda a tecnologia de fabricação: aumentam o campo de visão, a nitidez e o conforto'+(multi?', e a adaptação fica mais fácil':'')+'. Quanto mais tecnologia, mais benefício para os seus olhos.\n';
+  if(arm)t+='\n🕶️ Armação: '+brl(arm)+'\n';
+  if(String(o.obs||'').trim())t+='\n'+String(o.obs).trim()+'\n';
+  return t+'\nQualquer dúvida é só chamar que a gente te ajuda a escolher a melhor opção. 😊'}
+function olClientes(){const q=String((ui.ol||{}).q||'').trim().toLowerCase();if(!q)return '';const l=Object.values(S.clientes).filter(c=>cliBusca(c,q)).sort((a,b)=>nomeUsa(a).localeCompare(nomeUsa(b))).slice(0,8);
+  return l.length?'<div style="display:grid;gap:4px;margin-top:6px">'+l.map(c=>'<button type="button" class="btn sm" style="justify-content:flex-start" data-act="olcli" data-c="'+c.id+'">'+esc(nomeUsa(c))+(c.whatsapp?' <span class="meta" style="margin-left:6px">'+esc(c.whatsapp)+'</span>':'')+'</button>').join('')+'</div>':'<p class="sub" style="margin:6px 0 0">Nenhum cliente com esse nome. Preencha nome e WhatsApp abaixo.</p>'}
+function olLentes(){const q=String((ui.ol||{}).lq||'').trim().toLowerCase();const ls=sortedLentes().filter(l=>!q||l.nome.toLowerCase().includes(q)).slice(0,q?30:12);
+  return '<div style="display:grid;gap:4px;margin-top:6px">'+ls.map(l=>'<button type="button" class="btn sm" style="justify-content:space-between" data-act="oladd" data-l="'+l.id+'"><span style="text-align:left">'+esc(l.nome)+'</span><span>'+brl(+l.valor||0)+' +</span></button>').join('')+(ls.length?'':'<p class="sub" style="margin:0">Nenhuma lente com esse nome.</p>')+'</div>'}
+function sheetOrcLentes(){const o=ui.ol,c=o.cid?S.clientes[o.cid]:null;
+  const cli='<div class="sec"><h3>Cliente</h3>'+(c?'<div class="card" style="flex-direction:row;align-items:center;justify-content:space-between;padding:10px 12px"><span><b>'+esc(nomeUsa(c))+'</b>'+(c.whatsapp?' · '+esc(c.whatsapp):' · <span style="color:var(--warn,#B7791F)">sem WhatsApp</span>')+'</span><button class="btn sm ghost" data-act="olcli" data-c="">Trocar</button></div>':
+    '<div class="field"><input type="search" id="ol-q" value="'+esc(o.q||'')+'" placeholder="Buscar cliente já cadastrado" autocomplete="off"></div><div id="olcl">'+olClientes()+'</div><div class="grid2" style="margin-top:8px"><div class="field"><span>Ou nome do cliente novo</span><input type="text" data-ol="nome" value="'+esc(o.nome||'')+'"></div><div class="field"><span>WhatsApp</span><input type="tel" inputmode="tel" data-ol="tel" value="'+esc(o.tel||'')+'"></div></div>')+'</div>';
+  const sel='<div class="sec"><h3>Lentes do orçamento</h3>'+((o.itens||[]).length?'<div style="display:grid;gap:8px">'+o.itens.map((x,i)=>'<div class="card" style="gap:6px;padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(x.orig||x.nome)+'</b><button class="btn sm ghost" data-act="olrem" data-i="'+i+'" aria-label="Tirar lente">✕</button></div><div class="grid2"><label class="field"><span>Categoria</span><select data-oli="'+i+'|cat">'+Object.entries(OL_CAT).map(([k,v])=>'<option value="'+k+'"'+(x.cat===k?' selected':'')+'>'+v[1].replace('Lente ','')+'</option>').join('')+'</select></label><label class="field" style="grid-column:1/-1"><span>Nome que aparece para o cliente</span><input type="text" data-oli="'+i+'|nome" value="'+esc(x.nome)+'"></label><label class="field"><span>Preço para o cliente (R$)</span><input type="text" inputmode="decimal" data-oli="'+i+'|valor" value="'+esc(x.valor)+'"></label></div></div>').join('')+'</div>':'<p class="sub" style="margin:0 0 6px">Adicione uma lente de cada tipo (popular, semi digital e digital) para o cliente comparar.</p>')+
+    '<div class="field" style="margin-top:8px"><input type="search" id="ol-lq" value="'+esc(o.lq||'')+'" placeholder="Buscar lente cadastrada (ex.: multi, foto, digital)" autocomplete="off"></div><div id="olls">'+olLentes()+'</div></div>';
+  const ext='<div class="sec"><h3>Mais informações (opcional)</h3><div class="grid2"><label class="field"><span>Valor da armação (R$)</span><input type="text" inputmode="decimal" data-ol="arm" value="'+esc(o.arm||'')+'" placeholder="0,00"></label></div><label class="field"><span>Observação (pagamento, prazo, validade)</span><textarea data-ol="obs" rows="2">'+esc(o.obs||'')+'</textarea></label></div>';
+  const prev='<div class="sec"><h3>Mensagem que vai para o cliente</h3><pre id="olprev" style="white-space:pre-wrap;font:inherit;font-size:14px;background:var(--surface-2,#F4F6FA);border-radius:10px;padding:12px;margin:0">'+esc(olTexto())+'</pre></div>';
+  return sheetShell('Orçamento de lentes',cli+sel+ext+prev,'<button class="btn primary" data-act="olenviar">Enviar no WhatsApp</button><button class="btn" data-act="olcopiar">Copiar mensagem</button>')}
+function olPrev(){const e=document.getElementById('olprev');if(e)e.textContent=olTexto()}
+document.addEventListener('input',e=>{const t=e.target;if(!ui.ol||!t)return;
+  if(t.id==='ol-q'){ui.ol.q=t.value;const el=document.getElementById('olcl');if(el)el.innerHTML=olClientes();return}
+  if(t.id==='ol-lq'){ui.ol.lq=t.value;const el=document.getElementById('olls');if(el)el.innerHTML=olLentes();return}
+  if(t.dataset&&t.dataset.ol){ui.ol[t.dataset.ol]=t.value;olPrev();return}
+  if(t.dataset&&t.dataset.oli){const[i,k]=t.dataset.oli.split('|');const x=ui.ol.itens[+i];if(x){x[k]=t.value;olPrev()}}});
+document.addEventListener('change',e=>{const t=e.target;if(!ui.ol||!t||!t.dataset||!t.dataset.oli)return;const[i,k]=t.dataset.oli.split('|');const x=ui.ol.itens[+i];if(x){x[k]=t.value;olPrev()}});
 function viewAguard(){
-  return pageHead('Orçamentos','Guardados até o cliente voltar para pagar','<button class="btn primary" data-act="novavenda" data-orc="1">Novo orçamento</button>')+
+  return pageHead('Orçamentos','Guardados até o cliente voltar para pagar','<button class="btn" data-act="olnovo">Orçamento de lentes (comparar)</button><button class="btn primary" data-act="novavenda" data-orc="1">Novo orçamento</button>')+
   '<p class="sub" style="margin-bottom:12px">Aqui ficam os orçamentos de quem ainda vai pagar ou dar a entrada. Eles não entram nas vendas, no caixa nem nas cobranças. Quando o cliente pagar, toque em Marcar como pago e vira venda.</p><div id="aglist">'+aguardList()+'</div>';
 }
 function filteredVendas(){
@@ -2825,7 +2870,7 @@ function renderSheet(){
   if(!s){el.innerHTML='';el.dataset.key='';document.documentElement.classList.remove('lock');return}
   const key=s.kind+(s.id||'');const old=el.querySelector('.sheet-body');const top=(old&&el.dataset.key===key)?old.scrollTop:0;
   let html=null;
-  if(s.kind==='venda')html=sheetVenda(s.id);else if(s.kind==='os')html=sheetOS(s.id);else if(s.kind==='osnova')html=sheetOSNova();else if(s.kind==='fup')html=sheetFup();else if(s.kind==='nova')html=sheetNova();else if(s.kind==='cliente')html=sheetCliente(s.id);else if(s.kind==='cliente-ok')html=sheetClienteOk(s.id);else if(s.kind==='mais')html=sheetMais();else if(s.kind==='hist')html=sheetHist();else if(s.kind==='recibo')html=sheetRecibo(s);else if(s.kind==='pagorc')html=sheetPagOrc(s);else if(s.kind==='pagparc')html=sheetPagParc(s);else if(s.kind==='vdatas')html=sheetDatas(s);else if(s.kind==='finedit')html=sheetFinEdit();else if(s.kind==='juros')html=sheetJuros(s);else if(s.kind==='vendedor')html=sheetVend();else if(s.kind==='finpag')html=sheetFinPag(s);else if(s.kind==='relatorio')html=sheetRelatorio();else if(s.kind==='adm')html=sheetAdm();else if(s.kind==='admok')html=sheetAdmOk();
+  if(s.kind==='venda')html=sheetVenda(s.id);else if(s.kind==='os')html=sheetOS(s.id);else if(s.kind==='osnova')html=sheetOSNova();else if(s.kind==='orclentes')html=sheetOrcLentes();else if(s.kind==='fup')html=sheetFup();else if(s.kind==='nova')html=sheetNova();else if(s.kind==='cliente')html=sheetCliente(s.id);else if(s.kind==='cliente-ok')html=sheetClienteOk(s.id);else if(s.kind==='mais')html=sheetMais();else if(s.kind==='hist')html=sheetHist();else if(s.kind==='recibo')html=sheetRecibo(s);else if(s.kind==='pagorc')html=sheetPagOrc(s);else if(s.kind==='pagparc')html=sheetPagParc(s);else if(s.kind==='vdatas')html=sheetDatas(s);else if(s.kind==='finedit')html=sheetFinEdit();else if(s.kind==='juros')html=sheetJuros(s);else if(s.kind==='vendedor')html=sheetVend();else if(s.kind==='finpag')html=sheetFinPag(s);else if(s.kind==='relatorio')html=sheetRelatorio();else if(s.kind==='adm')html=sheetAdm();else if(s.kind==='admok')html=sheetAdmOk();
   if(html===null){ui.sheet=null;renderSheet();return}
   document.documentElement.classList.add('lock');
   el.innerHTML=html;
@@ -4551,6 +4596,20 @@ async wadisparo(){
 Object.assign(A,{async contasnotif(){try{const r=await Notification.requestPermission();toast(r==='granted'?'Aviso no celular ativado':'O navegador não liberou os avisos');render()}catch(e){toast('Este navegador não aceita avisos')}}});
 Object.assign(A,{fnlimpar(){FN.f={t:'',f:'',l:'',m:'',i:'',ma:'',tr:'',d:'',q:''};FN.lim=40;render()},fnmais(){FN.lim+=40;render()}});
 Object.assign(A,{fnforn(d){FN.forn=d.n||'';if(!d.n)FN.fq='';render()}});
+Object.assign(A,{
+  olnovo(){ui.ol={q:'',lq:'',cid:'',nome:'',tel:'',itens:[],arm:'',obs:'Pagamento no Pix, no cartão em até 10x ou no boleto. Orçamento válido por 7 dias.'};ui.sheet={kind:'orclentes'};renderSheet()},
+  olcli(d){ui.ol.cid=d.c||'';renderSheet()},
+  oladd(d){const l=S.lentes[d.l];if(!l)return;ui.ol.itens.push({lid:l.id,orig:l.nome,nome:olNomeCli(l.nome),valor:centsToStr(+l.valor||0),cat:olCat(l.nome)});renderSheet()},
+  olrem(d){ui.ol.itens.splice(+d.i,1);renderSheet()},
+  olcopiar(){const t=olTexto();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Mensagem copiada')).catch(()=>prompt('Copie a mensagem:',t))},
+  olenviar(){const o=ui.ol;if(!o.itens.length){toast('Adicione pelo menos uma lente');return}
+    let c=o.cid?S.clientes[o.cid]:null;
+    if(!c){if(!String(o.nome||'').trim()||String(o.tel||'').replace(/\D/g,'').length<10){toast('Escolha o cliente ou preencha nome e WhatsApp');return}
+      c=makeCliente({nome:o.nome,whatsapp:o.tel,cpf:'',endereco:'',nascimento:'',receitas:[]});S.clientes[c.id]=c;persist('clientes',c.id);o.cid=c.id}
+    if(!c.whatsapp){toast('Esse cliente não tem WhatsApp. Use Copiar mensagem.');return}
+    if(!waOn()){toast('WhatsApp automático desligado. Use Copiar mensagem.');return}
+    if(waEnq('orcamento',c,olTexto(),'orclen:'+c.id+':'+Date.now())){ui.ol=null;closeSheet()}}
+});
 function viewWa(){
   waGarante();const f=premFuWa();
   return pageHead('WhatsApp Automático','Mensagens que saem sozinhas pelo WhatsApp da ótica, de um programa no computador da loja')+premWaAjustes()+disparoHtml()+'<div class="panel" style="margin-top:16px"><div class="sh" style="margin-top:0"><h2>Fila de mensagens</h2><span class="sub num">'+(f?f.n:0)+'</span></div>'+(f?f.html:'')+'</div>';
