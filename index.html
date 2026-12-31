@@ -931,6 +931,7 @@ b span[data-cu]{font:inherit!important;color:inherit!important;letter-spacing:in
 .wc-top{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
 .wc-thread{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
 .wc-dia{text-align:center;margin:8px 0}.wc-dia span{font-size:12px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.wc-fwd{display:inline-block;margin:4px 0 2px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--accent);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .wc-b{max-width:78%;align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:7px 10px}
 .wc-b.eu{align-self:flex-end;background:var(--accent-soft);border-color:transparent;border-radius:14px 14px 4px 14px}
 .wc-b.pend{opacity:.75}
@@ -2922,7 +2923,7 @@ function renderSheet(){
   if(!s){el.innerHTML='';el.dataset.key='';document.documentElement.classList.remove('lock');return}
   const key=s.kind+(s.id||'');const old=el.querySelector('.sheet-body');const top=(old&&el.dataset.key===key)?old.scrollTop:0;
   let html=null;
-  if(s.kind==='venda')html=sheetVenda(s.id);else if(s.kind==='os')html=sheetOS(s.id);else if(s.kind==='osnova')html=sheetOSNova();else if(s.kind==='orclentes')html=sheetOrcLentes();else if(s.kind==='fup')html=sheetFup();else if(s.kind==='nova')html=sheetNova();else if(s.kind==='cliente')html=sheetCliente(s.id);else if(s.kind==='cliente-ok')html=sheetClienteOk(s.id);else if(s.kind==='mais')html=sheetMais();else if(s.kind==='hist')html=sheetHist();else if(s.kind==='recibo')html=sheetRecibo(s);else if(s.kind==='pagorc')html=sheetPagOrc(s);else if(s.kind==='pagparc')html=sheetPagParc(s);else if(s.kind==='vdatas')html=sheetDatas(s);else if(s.kind==='finedit')html=sheetFinEdit();else if(s.kind==='juros')html=sheetJuros(s);else if(s.kind==='vendedor')html=sheetVend();else if(s.kind==='finpag')html=sheetFinPag(s);else if(s.kind==='relatorio')html=sheetRelatorio();else if(s.kind==='adm')html=sheetAdm();else if(s.kind==='admok')html=sheetAdmOk();
+  if(s.kind==='venda')html=sheetVenda(s.id);else if(s.kind==='os')html=sheetOS(s.id);else if(s.kind==='osnova')html=sheetOSNova();else if(s.kind==='orclentes')html=sheetOrcLentes();else if(s.kind==='wcfwd')html=sheetWcFwd();else if(s.kind==='fup')html=sheetFup();else if(s.kind==='nova')html=sheetNova();else if(s.kind==='cliente')html=sheetCliente(s.id);else if(s.kind==='cliente-ok')html=sheetClienteOk(s.id);else if(s.kind==='mais')html=sheetMais();else if(s.kind==='hist')html=sheetHist();else if(s.kind==='recibo')html=sheetRecibo(s);else if(s.kind==='pagorc')html=sheetPagOrc(s);else if(s.kind==='pagparc')html=sheetPagParc(s);else if(s.kind==='vdatas')html=sheetDatas(s);else if(s.kind==='finedit')html=sheetFinEdit();else if(s.kind==='juros')html=sheetJuros(s);else if(s.kind==='vendedor')html=sheetVend();else if(s.kind==='finpag')html=sheetFinPag(s);else if(s.kind==='relatorio')html=sheetRelatorio();else if(s.kind==='adm')html=sheetAdm();else if(s.kind==='admok')html=sheetAdmOk();
   if(html===null){ui.sheet=null;renderSheet();return}
   document.documentElement.classList.add('lock');
   el.innerHTML=html;
@@ -5086,6 +5087,10 @@ async function wcMarcarLidas(k){
   try{await sb.from('wa_msg').update({lido:true}).eq('otica_id',OTICA.id).in('telefone',tels).eq('lido',false).eq('de_mim',false)}catch(e){}
 }
 const wcHora=s=>{const d=new Date(s),h=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),dia=d.toISOString().slice(0,10);const loc=new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);return loc===todayStr()?h:loc===addDays(todayStr(),-1)?'ontem '+h:fmtDate(loc).slice(0,5)+' '+h};
+function wcFwdLista(){const F=WC.fwd||{},q=String(F.q||'').trim().toLowerCase(),qd=q.replace(/\D/g,'');const cs=wcConvs().filter(c=>c.k!==WC.sel&&(!q||c.nome.toLowerCase().includes(q)||(qd.length>=3&&c.tel.includes(qd)))).slice(0,40);
+  return cs.length?'<div style="display:grid;gap:4px">'+cs.map(c=>'<button type="button" class="btn sm" style="justify-content:space-between;'+(F.sel===c.k?'border-color:var(--accent);background:var(--accent-soft)':'')+'" data-act="wcfwdsel" data-k="'+esc(c.k)+'"><span>'+(F.sel===c.k?'✓ ':'')+esc(c.nome)+'</span><span class="meta">'+esc(c.tel)+'</span></button>').join('')+'</div>':'<p class="sub" style="margin:0">Nenhuma conversa encontrada.</p>'}
+function sheetWcFwd(){const F=WC.fwd,m=F.m;const tp={foto:'a foto',video:'o vídeo',documento:'o arquivo',figurinha:'a figurinha'}[m.tipo]||'o arquivo';
+  return sheetShell('Encaminhar '+tp,'<div class="sec">'+midiaHtml(Object.assign({},m,{texto:''}))+'</div><div class="sec"><h3>Para qual conversa?</h3><div class="field"><input type="search" id="wc-fq" value="'+esc(F.q)+'" placeholder="Buscar pelo nome ou número" autocomplete="off"></div><div id="wc-flist">'+wcFwdLista()+'</div></div><div class="sec"><label class="field"><span>Mensagem junto (opcional)</span><textarea id="wc-fleg" rows="2" maxlength="1000">'+esc(F.leg)+'</textarea></label></div>','<button class="btn primary" data-act="wcfwdok">Encaminhar</button>')}
 function wcLista(){
   const q=WC.q.trim().toLowerCase(),qd=q.replace(/\D/g,'');
   const cs=wcConvs().filter(c=>!q||c.nome.toLowerCase().includes(q)||(qd.length>=3&&c.tel.includes(qd)));
@@ -5118,7 +5123,7 @@ function wcMsgs(){
   let dia='',h='';
   c.msgs.forEach(m=>{const d=new Date(new Date(m.criado_em).getTime()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
     if(d!==dia){dia=d;h+='<div class="wc-dia"><span>'+(d===todayStr()?'Hoje':d===addDays(todayStr(),-1)?'Ontem':fmtDate(d))+'</span></div>'}
-    const tx=midiaTexto(m);h+='<div class="wc-b'+(m.de_mim?' eu':'')+'">'+midiaHtml(m)+(tx?'<div class="wc-txt">'+esc(tx)+'</div>':'')+'<small>'+wcHora(m.criado_em).replace(/^.* /,'')+(m.de_mim&&ORI[m.origem]?' · '+ORI[m.origem]:'')+'</small></div>'});
+    const tx=midiaTexto(m);const fw=m.midia&&m.id&&['foto','video','documento','figurinha'].includes(m.tipo)?'<button type="button" class="wc-fwd" data-act="wcfwd" data-id="'+esc(String(m.id))+'" title="Encaminhar para outra conversa">↪ Encaminhar</button>':'';h+='<div class="wc-b'+(m.de_mim?' eu':'')+'">'+midiaHtml(m)+fw+(tx?'<div class="wc-txt">'+esc(tx)+'</div>':'')+'<small>'+wcHora(m.criado_em).replace(/^.* /,'')+(m.de_mim&&ORI[m.origem]?' · '+ORI[m.origem]:'')+'</small></div>'});
   WC.pend.filter(p=>wcK(p.telefone)===c.k&&p.status!=='novo').forEach(p=>{h+='<div class="wc-b eu pend"><div class="wc-txt">'+esc(p.texto)+'</div><small>'+(p.status==='falhou'?'<span style="color:var(--bad)">Não foi enviada'+(p.erro==='sem_whatsapp'?': número sem WhatsApp':'')+'</span>':'Enviando... (o computador da loja precisa estar ligado)')+'</small></div>'});
   return h||'<p class="sub" style="text-align:center">Sem mensagens ainda.</p>';
 }
@@ -5164,6 +5169,20 @@ Object.assign(A,{
     WC.novo=null;WC.sel=wcK(tel);
     if(nome&&!N.cliente_id){const ns=wcNomes();if(ns[WC.sel]!==nome){ns[WC.sel]=nome;persist('config','wachat')}}
     if(!wcConvs().some(c=>c.k===WC.sel))WC.pend.push({id:'novo',telefone:tel,texto:'',status:'novo',criado_em:new Date().toISOString()});render()},
+  wcfwd(d){const m=wcConvs().flatMap(c=>c.msgs).find(x=>String(x.id)===d.id);if(!m)return;WC.fwd={m,q:'',sel:'',leg:''};ui.sheet={kind:'wcfwd'};renderSheet()},
+  wcfwdsel(d){WC.fwd.sel=d.k;renderSheet()},
+  async wcfwdok(d,b){const F=WC.fwd;if(!F||!F.sel)return toast('Escolha para qual conversa');const dest=wcConvs().find(c=>c.k===F.sel);if(!dest)return;if(b)b.disabled=true;
+    try{const m=F.m;let url='';
+      if(/^https?:\/\//.test(m.midia)&&m.midia.includes('/object/public/ads-midia/'+OTICA.id+'/'))url=m.midia;
+      else{let src=/^https?:\/\//.test(m.midia)?m.midia:'';if(!src){const r=await sb.storage.from('wa-midia').createSignedUrl(m.midia,600);if(r.error||!r.data)throw new Error('não consegui abrir o arquivo');src=r.data.signedUrl}
+        const bl=await (await fetch(src)).blob();const tp=bl.type||'';
+        let ext=(String(m.midia).split('?')[0].match(/\.([a-z0-9]{2,4})$/i)||[])[1];ext=(ext||(/pdf/.test(tp)?'pdf':/mp4|video/.test(tp)?'mp4':/webp/.test(tp)?'webp':/png/.test(tp)?'png':'jpg')).toLowerCase();
+        const mime=tp||{pdf:'application/pdf',mp4:'video/mp4',webp:'image/webp',png:'image/png'}[ext]||'image/jpeg';
+        const path=OTICA.id+'/encaminhar/'+Date.now()+'/arquivo.'+ext;const up=await sb.storage.from('ads-midia').upload(path,bl,{contentType:mime,upsert:false});if(up.error)throw new Error(up.error.message);
+        url=sb.storage.from('ads-midia').getPublicUrl(path).data.publicUrl}
+      const r=await sb.rpc('wa_enviar_manual_midia',{p_otica:OTICA.id,p_tel:dest.tel,p_texto:String(F.leg||'').trim(),p_midia:url});if(r.error)throw new Error(r.error.message);
+      WC.fwd=null;closeSheet();toast('Encaminhado para '+dest.nome+'. Sai em instantes.');setTimeout(()=>{if(ui.tab==='wachat')wcLoad()},8000)}
+    catch(e){if(b)b.disabled=false;toast('Não consegui encaminhar: '+e.message)}},
   async wcenviar(){
     const c=wcConvs().find(x=>x.k===WC.sel);const ta=document.getElementById('wc-txt');const txt=String(ta?ta.value:'').trim();if(!c||!txt)return;
     if(txt.length>4000)return toast('Mensagem muito longa');
@@ -5177,6 +5196,8 @@ Object.assign(A,{
 });
 document.addEventListener('input',e=>{const t=e.target;if(!t)return;
   if(t.id==='wc-txt'&&WC.sel){WC.txt[WC.sel]=t.value;return}
+  if(t.id==='wc-fq'&&WC.fwd){WC.fwd.q=t.value;const l=document.getElementById('wc-flist');if(l)l.innerHTML=wcFwdLista();return}
+  if(t.id==='wc-fleg'&&WC.fwd){WC.fwd.leg=t.value;return}
   if(t.id==='wc-q'){WC.q=t.value;const l=document.getElementById('wc-list');if(l)l.innerHTML=wcLista();return}
   if(t.id==='wc-novo'&&WC.novo){WC.novo.tel=t.value;WC.novo.cliente_id='';return}
   if(t.id==='wc-nnome'&&WC.novo){WC.novo.nome=t.value;WC.novo.cliente_id='';return}
