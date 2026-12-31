@@ -264,6 +264,25 @@ async function main() {
     existe: async (tel) => !!(await acharJid(tel)),
     enviar: async (tel, texto, tipo, midia) => {
       const jid = (await acharJid(tel)) || (tel + '@s.whatsapp.net');
+      // edição de mensagem já enviada (pedida na aba Conversas): midia = "editar:<tipo>:<id da mensagem>"
+      const ed = /^editar:(\w+):(.+)$/.exec(midia || '');
+      if (ed) {
+        const key = { remoteJid: jid, fromMe: true, id: ed[2] };
+        const eid = baileys.generateMessageIDV2 ? baileys.generateMessageIDV2(sock.user && sock.user.id) : undefined;
+        marcarSaindo(eid);
+        if (ed[1] === 'texto') {
+          guardar(await sock.sendMessage(jid, { text: texto, edit: key }, eid ? { messageId: eid } : undefined));
+        } else {
+          // legenda de foto/vídeo/arquivo: manda a mesma mídia com a legenda nova (a foto não muda)
+          const orig = enviadas.get(ed[2]) || {};
+          const campo = ed[1] === 'video' ? 'videoMessage' : ed[1] === 'documento' ? 'documentMessage' : 'imageMessage';
+          const conteudo = Object.assign({}, orig[campo] || {}, { caption: texto || '' });
+          const proto = { protocolMessage: { key, type: 14, editedMessage: { [campo]: conteudo }, timestampMs: Date.now() } };
+          await sock.relayMessage(jid, proto, eid ? { messageId: eid } : {});
+        }
+        log('Mensagem editada no WhatsApp: ' + jid + ' (id ' + ed[2] + ')');
+        return;
+      }
       const manual = tipo === 'manual';
       if (!manual) { try { await sock.presenceSubscribe(jid); await sock.sendPresenceUpdate('composing', jid); } catch (e) { /* ignora */ } }
       // o id é criado aqui para o eco da própria mensagem não ser guardado como "enviada pelo celular"
