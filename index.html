@@ -1976,7 +1976,11 @@ function pRow(x,o){
   const baixa=p.pago?'<button class="btn sm" data-act="recibo" data-v="'+v.id+'" data-p="'+i+'">Recibo</button><button class="btn sm ghost" data-act="baixa" data-v="'+v.id+'" data-p="'+i+'">Desfazer</button>':'<button class="btn sm ok" data-act="receber" data-v="'+v.id+'" data-p="'+i+'">Recebido</button>';
   const kind=st==='atraso'?'atraso':'lembrete';
   const wa=(!p.pago&&c.whatsapp)?'<a class="btn sm wa"'+WAT+' data-contact="p" data-v="'+v.id+'" data-pi="'+i+'" href="'+esc(waLink(c.whatsapp,fillTpl(tpl(kind),ctx(v,p,c))))+'">WhatsApp</a>':'';
-  return '<article class="row"><div class="row-main">'+title+'<div class="meta">'+meta+'</div><div class="chips">'+chip+jm+contact+'</div></div><div class="row-side"><div class="amt">'+brl(p.valor)+'</div><div class="acts">'+wa+premPix(x)+jbtn+baixa+'</div></div></article>';
+  // agenda financeira: abrir as conversas do cliente para conferir se a cobrança já foi enviada, e reenviar a mesma mensagem
+  const wcOn=o.msgs&&c.whatsapp&&typeof modOn==='function'&&modOn('wachat');
+  const abrirMsg=wcOn?'<button class="btn sm" data-act="wcconversar" data-c="'+c.id+'">Abrir mensagens</button>':'';
+  const reenv=(o.msgs&&!p.pago&&c.whatsapp&&typeof waOn==='function'&&waOn())?'<button class="btn sm" data-act="reenvcob" data-v="'+v.id+'" data-p="'+i+'">Reenviar cobrança</button>':'';
+  return '<article class="row"><div class="row-main">'+(abrirMsg?'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+title+abrirMsg+'</div>':title)+'<div class="meta">'+meta+'</div><div class="chips">'+chip+jm+contact+'</div></div><div class="row-side"><div class="amt">'+brl(p.valor)+'</div><div class="acts">'+(o.msgs&&waOn()?'':wa)+reenv+premPix(x)+jbtn+baixa+'</div></div></article>';
 }
 function recRow(x,showDate){
   const v=x.v,p=x.p,c=x.c;
@@ -2403,7 +2407,7 @@ function viewAgenda(){
   '<div class="cal">'+dows+cells.join('')+'</div>'+
   '<div class="legend"><span class="chip bad">Em atraso</span><span class="chip warn">A receber</span><span class="chip ok">Recebido</span><span class="meta">Valores em reais, por vencimento</span></div></div>'+
   '<div class="panel"><div class="sh" style="margin-top:0"><h2>'+dtitle+'</h2><span class="sub num">'+(dayItems.length?'A receber '+brl(dRec)+' · Recebido '+brl(dPaid):'')+'</span></div>'+
-  '<div class="stack">'+(dayItems.length?dayItems.map(x=>pRow(x)).join(''):none('Nenhum pagamento neste dia.'))+'</div></div></div>';
+  '<div class="stack">'+(dayItems.length?dayItems.map(x=>pRow(x,{msgs:true})).join(''):none('Nenhum pagamento neste dia.'))+'</div></div></div>';
 }
 function shiftMonth(n){const Y=+ui.month.slice(0,4),M=+ui.month.slice(5,7);const d=new Date(Y,M-1+n,1);ui.month=d.getFullYear()+'-'+pad(d.getMonth()+1);ui.sel=ui.month===todayStr().slice(0,7)?todayStr():ui.month+'-01';render()}
 
@@ -5182,6 +5186,10 @@ Object.assign(A,{
     WC.novo=null;WC.sel=wcK(tel);
     if(nome&&!N.cliente_id){const ns=wcNomes();if(ns[WC.sel]!==nome){ns[WC.sel]=nome;persist('config','wachat')}}
     if(!wcConvs().some(c=>c.k===WC.sel))WC.pend.push({id:'novo',telefone:tel,texto:'',status:'novo',criado_em:new Date().toISOString()});render()},
+  reenvcob(d,b){const v=S.vendas[d.v];const p=v&&v.parcelas[+d.p];const c=v&&S.clientes[v.clienteId];if(!p||!c)return;if(!c.whatsapp)return toast('Cliente sem WhatsApp cadastrado');
+    const kind=pStatus(p)==='atraso'?'atraso':'lembrete';if(waModo(kind)==='off')return toast('A mensagem de cobrança está desligada no menu WhatsApp automático');
+    if(!confirm('Reenviar a mensagem de cobrança para '+c.nome+' pelo WhatsApp?'))return;
+    if(waEnq(kind,c,fillTpl(tpl(kind),ctx(v,p,c)),'r'+kind+':'+v.id+':'+d.p+':'+Date.now())){if(b)b.disabled=true;markContact({contact:'p',v:d.v,pi:d.p});setTimeout(render,400)}},
   wced(d){const m=wcConvs().flatMap(c=>c.msgs).find(x=>String(x.id)===d.id);if(!m)return;if(!wcEditavel(m))return toast('O WhatsApp só deixa editar até 15 minutos depois do envio');WC.ed={m,t:wcEdTexto(m)};ui.sheet={kind:'wced'};renderSheet()},
   async wcedok(d,b){const E=WC.ed;if(!E)return;const el=document.getElementById('wc-edt');const t=(el?el.value:E.t).trim();if(E.m.tipo==='texto'&&!t)return toast('Escreva a mensagem');if(t===wcEdTexto(E.m).trim())return toast('Nada mudou');if(b)b.disabled=true;
     try{const r=await sb.rpc('wa_editar_msg',{p_otica:OTICA.id,p_msg:E.m.id,p_texto:t});if(r.error)throw r.error;closeSheet();toast('Editando no WhatsApp… em instantes a conversa atualiza');E.m.texto=E.m.tipo==='texto'?t:(E.m.tipo==='foto'?'📷 Foto':'🎬 Vídeo')+(t?': '+t:'');E.m.editado_em=new Date().toISOString();WC.ed=null;try{render()}catch(e){}}
