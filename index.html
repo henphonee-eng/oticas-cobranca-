@@ -2442,6 +2442,12 @@ function aguardList(){
 const OL_CAT={popular:['🟢','Lente Popular (convencional)','Tecnologia convencional, com o melhor preço. Atende bem o dia a dia, mas o campo de visão nítido é mais estreito e nas bordas a imagem pode distorcer um pouco.','No multifocal, o corredor de visão é estreito: para enxergar dos lados é preciso virar mais a cabeça, e a adaptação leva mais tempo.'],
   semi:['🔵','Lente Semi digital','Fabricada com processo mais moderno: campo de visão mais amplo, mais nitidez e menos distorção nas laterais do que a popular. Mais conforto no uso diário.','No multifocal, o corredor é mais largo e a adaptação é mais fácil e rápida.'],
   digital:['🟣','Lente Digital (free form)','A mais avançada: feita ponto a ponto no grau exato de cada olho. Nitidez em toda a lente, campo de visão amplo, quase sem distorção nas laterais e o máximo de conforto.','No multifocal, a passagem de longe para perto é suave e a adaptação é a mais rápida.']};
+// visão simples: o foco é nitidez, tecnologia e camadas de proteção (campo de visão é assunto do multifocal)
+const OL_VS={popular:'Tecnologia convencional, com o melhor preço. Boa nitidez no centro da lente e conforto para o dia a dia, com as camadas de proteção básicas.',
+  semi:'Fabricada com processo mais moderno: mais nitidez em toda a lente, imagem mais definida, mais conforto para os olhos e camadas de proteção de melhor qualidade, mais resistentes a riscos e à sujeira.',
+  digital:'A mais avançada: feita ponto a ponto no grau exato de cada olho. Nitidez máxima de borda a borda, cores mais reais, o máximo de conforto e as camadas de proteção mais completas e duráveis.'};
+const olDesc=(k,multi)=>multi?OL_CAT[k][2]+' '+OL_CAT[k][3]:OL_VS[k];
+const olFrase=multi=>multi?'Da popular para a semi digital e para a digital, muda a tecnologia de fabricação: aumentam o campo de visão, a nitidez e o conforto, e a adaptação fica mais fácil. Quanto mais tecnologia, mais benefício para os seus olhos.':'Da popular para a semi digital e para a digital, muda a tecnologia de fabricação: aumentam a nitidez, a qualidade das camadas de proteção e o conforto. Quanto mais tecnologia, mais benefício para os seus olhos.';
 const OL_TR=[['ar',/ANTIRR|(^|[^A-Z])AR([^A-Z]|$)|CRIZAL/,'✨ *Antirreflexo*: tira os reflexos da lente, melhora a visão à noite e ao dirigir, e deixa a lente quase invisível nas fotos.'],
   ['blue',/BLUE|AZUL/,'💙 *Filtro de luz azul*: protege da luz das telas (celular, computador e TV) e diminui o cansaço visual.'],
   ['foto',/FOTO|TRANSIT|AC+LIMAT|SENSITY/,'🌤️ *Fotossensível*: escurece no sol e clareia em lugares fechados. É óculos de grau e de sol em um só.']];
@@ -2456,11 +2462,11 @@ function olTexto(){const o=ui.ol||{},c=o.cid?S.clientes[o.cid]:null,nome=(c?c.no
   const otica=(cfg()&&cfg().nome)||(OTICA&&OTICA.nome)||'nossa ótica';const multi=L.some(olMulti);
   let t='Olá'+(pn?', '+pn.charAt(0).toUpperCase()+pn.slice(1).toLowerCase():'')+'! 👋 Aqui é da '+otica+'.\n\nPreparamos as opções de lentes para você comparar com calma. 👓\n';
   const cats=[...new Set(L.map(x=>x.cat))];
-  cats.forEach(k=>{const C=OL_CAT[k];t+='\n'+C[0]+' *'+C[1]+'*\n'+C[2]+(L.some(x=>x.cat===k&&olMulti(x))?' '+C[3]:'')+'\n';
+  cats.forEach(k=>{const C=OL_CAT[k],mk=L.filter(x=>x.cat===k).some(olMulti);t+='\n'+C[0]+' *'+C[1]+'*\n'+olDesc(k,mk)+'\n';
     L.filter(x=>x.cat===k).forEach(x=>{const v=parseMoney(x.valor);t+='• '+x.nome+': *'+brl(v)+'*'+(arm?' (com a armação: '+brl(v+arm)+')':'')+'\n'})});
   const trs=OL_TR.filter(([,re])=>L.some(x=>re.test(String(x.orig||x.nome).toUpperCase())||re.test(String(x.nome).toUpperCase())||(x.nome.match(/Antirreflexo/i)&&re.source.includes('ANTIRR'))||(x.nome.match(/Fotossens/i)&&re.source.includes('FOTO'))||(x.nome.match(/Filtro azul/i)&&re.source.includes('AZUL'))));
   if(trs.length)t+='\n*Tratamentos das lentes:*\n'+trs.map(x=>x[2]).join('\n')+'\n';
-  if(cats.length>1)t+='\n📈 Da popular para a semi digital e para a digital, muda a tecnologia de fabricação: aumentam o campo de visão, a nitidez e o conforto'+(multi?', e a adaptação fica mais fácil':'')+'. Quanto mais tecnologia, mais benefício para os seus olhos.\n';
+  if(cats.length>1)t+='\n📈 '+olFrase(multi)+'\n';
   if(arm)t+='\n🕶️ Armação: '+brl(arm)+'\n';
   if(String(o.obs||'').trim())t+='\n'+String(o.obs).trim()+'\n';
   return t+'\nQualquer dúvida é só chamar que a gente te ajuda a escolher a melhor opção. 😊'}
@@ -2487,7 +2493,7 @@ function olPdf(){const D=olDados(),c=cfg(),AC=brandRgb();const doc=new window.js
   y=40;doc.setTextColor(30,36,48);doc.setFont('helvetica','bold');doc.setFontSize(12);txt(D.nome?'Para: '+D.nome:'Orçamento',M,y);y+=6;
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(80,90,110);doc.splitTextToSize('Preparamos as opções de lentes para você comparar com calma. Veja o que muda de uma para outra.',R-M).forEach(l=>{txt(l,M,y);y+=5});y+=3;
   // cartões das opções
-  D.L.forEach(x=>{const C=OL_CAT[x.cat],cor=OL_COR[x.cat],v=parseMoney(x.valor);doc.setFont('helvetica','normal');doc.setFontSize(9.5);const desc=doc.splitTextToSize(C[2]+(olMulti(x)?' '+C[3]:''),R-M-12);
+  D.L.forEach(x=>{const C=OL_CAT[x.cat],cor=OL_COR[x.cat],v=parseMoney(x.valor);doc.setFont('helvetica','normal');doc.setFontSize(9.5);const mx=olMulti(x);const desc=doc.splitTextToSize(olDesc(x.cat,mx),R-M-12);
     const h=26+desc.length*4.6+(D.arm?5:0);novaPag(h+4);
     doc.setDrawColor(222,227,236);doc.setFillColor(250,251,253);doc.roundedRect(M,y,R-M,h,2.5,2.5,'FD');doc.setFillColor(cor[0],cor[1],cor[2]);doc.rect(M,y,2.4,h,'F');
     doc.setTextColor(cor[0],cor[1],cor[2]);doc.setFont('helvetica','bold');doc.setFontSize(10);txt(C[1].toUpperCase(),M+6,y+7);
@@ -2496,15 +2502,15 @@ function olPdf(){const D=olDados(),c=cfg(),AC=brandRgb();const doc=new window.js
     if(D.arm){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90,100,120);txt('com a armação: '+brl(v+D.arm),R-5,y+17,{align:'right'})}
     doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(60,70,90);let yy=y+19+(D.arm?2:0);desc.forEach(l=>{txt(l,M+6,yy);yy+=4.6});
     // barras: campo de visão, nitidez, conforto
-    const niv=OL_NIV[x.cat];['Campo de visão','Nitidez','Conforto'].forEach((t,i)=>{const bx=M+6+i*60,by=yy+1;doc.setFontSize(8);doc.setTextColor(90,100,120);txt(t,bx,by);
-      for(let k=0;k<5;k++){const f=Math.max(0,Math.min(1,niv[i]-k));doc.setFillColor(228,232,240);doc.roundedRect(bx+k*9,by+1.6,8,2.6,1,1,'F');if(f>0){doc.setFillColor(cor[0],cor[1],cor[2]);doc.roundedRect(bx+k*9,by+1.6,8*f,2.6,1,1,'F')}}});
+    const niv=OL_NIV[x.cat],bars=mx?['Campo de visão','Nitidez','Conforto']:['Nitidez','Tecnologia','Proteção','Conforto'],bw=mx?60:45,sg=mx?9:7;bars.forEach((t,i)=>{const bx=M+6+i*bw,by=yy+1;doc.setFontSize(8);doc.setTextColor(90,100,120);txt(t,bx,by);
+      const nv=niv[Math.min(i,niv.length-1)];for(let k=0;k<5;k++){const f=Math.max(0,Math.min(1,nv-k));doc.setFillColor(228,232,240);doc.roundedRect(bx+k*sg,by+1.6,sg-1,2.6,1,1,'F');if(f>0){doc.setFillColor(cor[0],cor[1],cor[2]);doc.roundedRect(bx+k*sg,by+1.6,(sg-1)*f,2.6,1,1,'F')}}});
     y+=h+4});
   // tratamentos
   if(D.trs.length){novaPag(14+D.trs.length*10);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(30,36,48);txt('Tratamentos das lentes',M,y+4);y+=9;doc.setFontSize(9.5);
     D.trs.forEach(t=>{const s=olSemEmoji(t[2]);const i=s.indexOf(':');doc.setFont('helvetica','bold');doc.setTextColor(30,36,48);const tit=s.slice(0,i+1);txt(tit,M,y);const tw=doc.getTextWidth(tit)+1.8;doc.setFont('helvetica','normal');doc.setTextColor(60,70,90);
       const lin=doc.splitTextToSize(s.slice(i+1).trim(),R-M-tw);txt(lin[0],M+tw,y);let yy=y;lin.slice(1).forEach(l=>{yy+=4.6;txt(l,M,yy)});y=yy+7})}
   // comparação
-  if(new Set(D.L.map(x=>x.cat)).size>1){doc.setFont('helvetica','bold');doc.setFontSize(10);const s=doc.splitTextToSize('Da popular para a semi digital e para a digital, muda a tecnologia de fabricação: aumentam o campo de visão, a nitidez e o conforto'+(D.multi?', e a adaptação fica mais fácil':'')+'. Quanto mais tecnologia, mais benefício para os seus olhos.',R-M-10);
+  if(new Set(D.L.map(x=>x.cat)).size>1){doc.setFont('helvetica','bold');doc.setFontSize(10);const s=doc.splitTextToSize(olFrase(D.multi),R-M-10);
     novaPag(s.length*4.8+10);doc.setFillColor(AC[0],AC[1],AC[2]);doc.setDrawColor(AC[0],AC[1],AC[2]);doc.roundedRect(M,y,R-M,s.length*4.8+7,2.5,2.5,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(10);s.forEach((l,i)=>txt(l,M+5,y+6+i*4.8));y+=s.length*4.8+12}
   doc.setTextColor(30,36,48);doc.setFont('helvetica','normal');doc.setFontSize(10);
   if(D.arm){novaPag(8);txt('Armação: '+brl(D.arm),M,y);y+=7}
