@@ -2467,14 +2467,66 @@ function olClientes(){const q=String((ui.ol||{}).q||'').trim().toLowerCase();if(
   return l.length?'<div style="display:grid;gap:4px;margin-top:6px">'+l.map(c=>'<button type="button" class="btn sm" style="justify-content:flex-start" data-act="olcli" data-c="'+c.id+'">'+esc(nomeUsa(c))+(c.whatsapp?' <span class="meta" style="margin-left:6px">'+esc(c.whatsapp)+'</span>':'')+'</button>').join('')+'</div>':'<p class="sub" style="margin:6px 0 0">Nenhum cliente com esse nome. Preencha nome e WhatsApp abaixo.</p>'}
 function olLentes(){const q=String((ui.ol||{}).lq||'').trim().toLowerCase();const ls=sortedLentes().filter(l=>!q||l.nome.toLowerCase().includes(q)).slice(0,q?30:12);
   return '<div style="display:grid;gap:4px;margin-top:6px">'+ls.map(l=>'<button type="button" class="btn sm" style="justify-content:space-between" data-act="oladd" data-l="'+l.id+'"><span style="text-align:left">'+esc(l.nome)+'</span><span>'+brl(+l.valor||0)+' +</span></button>').join('')+(ls.length?'':'<p class="sub" style="margin:0">Nenhuma lente com esse nome.</p>')+'</div>'}
+// PDF do orçamento de lentes (o mesmo conteúdo da mensagem, organizado em cartões)
+const OL_COR={popular:[46,158,91],semi:[47,111,214],digital:[123,79,214]};
+const OL_NIV={popular:[2,2,2],semi:[3.5,3.5,3.5],digital:[5,5,5]};
+const olSemEmoji=s=>String(s||'').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,'').replace(/\*/g,'').replace(/\s+\n/g,'\n').trim();
+function olDados(){const o=ui.ol||{},c=o.cid?S.clientes[o.cid]:null,nome=(c?nomeUsa(c):o.nome)||'';const ordem={popular:0,semi:1,digital:2};
+  const L=(o.itens||[]).filter(x=>x.nome).slice().sort((a,b)=>ordem[a.cat]-ordem[b.cat]||parseMoney(a.valor)-parseMoney(b.valor));
+  const trs=OL_TR.filter(([,re])=>L.some(x=>re.test(String(x.orig||x.nome).toUpperCase())||(x.nome.match(/Antirreflexo/i)&&re.source.includes('ANTIRR'))||(x.nome.match(/Fotossens/i)&&re.source.includes('FOTO'))||(x.nome.match(/Filtro azul/i)&&re.source.includes('AZUL'))));
+  return {nome,L,trs,arm:parseMoney(o.arm||''),obs:String(o.obs||'').trim(),multi:L.some(olMulti)}}
+function olPdf(){const D=olDados(),c=cfg(),AC=brandRgb();const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});const W=210,M=15,R=W-M;let y=0;
+  const novaPag=h=>{if(y+h>282){doc.addPage();y=18}};
+  const txt=(t,x,yy,o)=>doc.text(t,x,yy,o||{});
+  // cabeçalho
+  doc.setFillColor(AC[0],AC[1],AC[2]);doc.rect(0,0,W,30,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(18);txt(String(c.nome||'Ótica'),M,14);
+  doc.setFont('helvetica','normal');doc.setFontSize(11);txt('Orçamento de lentes',M,22);doc.setFontSize(9);
+  const contato=[c.whatsapp?'WhatsApp '+c.whatsapp:'',c.endereco||''].filter(Boolean);contato.forEach((l,i)=>txt(doc.splitTextToSize(l,85)[0],R,12+i*5,{align:'right'}));
+  txt(new Date().toLocaleDateString('pt-BR'),R,24,{align:'right'});
+  y=40;doc.setTextColor(30,36,48);doc.setFont('helvetica','bold');doc.setFontSize(12);txt(D.nome?'Para: '+D.nome:'Orçamento',M,y);y+=6;
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(80,90,110);doc.splitTextToSize('Preparamos as opções de lentes para você comparar com calma. Veja o que muda de uma para outra.',R-M).forEach(l=>{txt(l,M,y);y+=5});y+=3;
+  // cartões das opções
+  D.L.forEach(x=>{const C=OL_CAT[x.cat],cor=OL_COR[x.cat],v=parseMoney(x.valor);doc.setFont('helvetica','normal');doc.setFontSize(9.5);const desc=doc.splitTextToSize(C[2]+(olMulti(x)?' '+C[3]:''),R-M-12);
+    const h=26+desc.length*4.6+(D.arm?5:0);novaPag(h+4);
+    doc.setDrawColor(222,227,236);doc.setFillColor(250,251,253);doc.roundedRect(M,y,R-M,h,2.5,2.5,'FD');doc.setFillColor(cor[0],cor[1],cor[2]);doc.rect(M,y,2.4,h,'F');
+    doc.setTextColor(cor[0],cor[1],cor[2]);doc.setFont('helvetica','bold');doc.setFontSize(10);txt(C[1].toUpperCase(),M+6,y+7);
+    doc.setTextColor(30,36,48);doc.setFontSize(12);txt(doc.splitTextToSize(x.nome,R-M-60)[0],M+6,y+13.5);
+    doc.setFontSize(15);txt(brl(v),R-5,y+12,{align:'right'});
+    if(D.arm){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90,100,120);txt('com a armação: '+brl(v+D.arm),R-5,y+17,{align:'right'})}
+    doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(60,70,90);let yy=y+19+(D.arm?2:0);desc.forEach(l=>{txt(l,M+6,yy);yy+=4.6});
+    // barras: campo de visão, nitidez, conforto
+    const niv=OL_NIV[x.cat];['Campo de visão','Nitidez','Conforto'].forEach((t,i)=>{const bx=M+6+i*60,by=yy+1;doc.setFontSize(8);doc.setTextColor(90,100,120);txt(t,bx,by);
+      for(let k=0;k<5;k++){const f=Math.max(0,Math.min(1,niv[i]-k));doc.setFillColor(228,232,240);doc.roundedRect(bx+k*9,by+1.6,8,2.6,1,1,'F');if(f>0){doc.setFillColor(cor[0],cor[1],cor[2]);doc.roundedRect(bx+k*9,by+1.6,8*f,2.6,1,1,'F')}}});
+    y+=h+4});
+  // tratamentos
+  if(D.trs.length){novaPag(14+D.trs.length*10);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(30,36,48);txt('Tratamentos das lentes',M,y+4);y+=9;doc.setFontSize(9.5);
+    D.trs.forEach(t=>{const s=olSemEmoji(t[2]);const i=s.indexOf(':');doc.setFont('helvetica','bold');doc.setTextColor(30,36,48);const tit=s.slice(0,i+1);txt(tit,M,y);const tw=doc.getTextWidth(tit)+1.8;doc.setFont('helvetica','normal');doc.setTextColor(60,70,90);
+      const lin=doc.splitTextToSize(s.slice(i+1).trim(),R-M-tw);txt(lin[0],M+tw,y);let yy=y;lin.slice(1).forEach(l=>{yy+=4.6;txt(l,M,yy)});y=yy+7})}
+  // comparação
+  if(new Set(D.L.map(x=>x.cat)).size>1){doc.setFont('helvetica','bold');doc.setFontSize(10);const s=doc.splitTextToSize('Da popular para a semi digital e para a digital, muda a tecnologia de fabricação: aumentam o campo de visão, a nitidez e o conforto'+(D.multi?', e a adaptação fica mais fácil':'')+'. Quanto mais tecnologia, mais benefício para os seus olhos.',R-M-10);
+    novaPag(s.length*4.8+10);doc.setFillColor(AC[0],AC[1],AC[2]);doc.setDrawColor(AC[0],AC[1],AC[2]);doc.roundedRect(M,y,R-M,s.length*4.8+7,2.5,2.5,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(10);s.forEach((l,i)=>txt(l,M+5,y+6+i*4.8));y+=s.length*4.8+12}
+  doc.setTextColor(30,36,48);doc.setFont('helvetica','normal');doc.setFontSize(10);
+  if(D.arm){novaPag(8);txt('Armação: '+brl(D.arm),M,y);y+=7}
+  if(D.obs){doc.setFont('helvetica','normal');doc.setFontSize(10);const s=doc.splitTextToSize(D.obs,R-M);novaPag(s.length*5+4);s.forEach(l=>{txt(l,M,y);y+=5});y+=2}
+  novaPag(10);doc.setTextColor(90,100,120);doc.setFontSize(9.5);txt('Qualquer dúvida é só chamar que a gente te ajuda a escolher a melhor opção.',M,y+2);
+  return doc}
+function olCaption(){const D=olDados(),pn=String(D.nome||'').trim().split(/\s+/)[0]||'';return 'Olá'+(pn?', '+pn.charAt(0).toUpperCase()+pn.slice(1).toLowerCase():'')+'! 👋 Aqui é da '+(cfg().nome||'ótica')+'. Segue o orçamento das lentes em PDF, com as opções e os benefícios de cada uma. Qualquer dúvida é só chamar! 😊'}
+let OLPDFJS=null;
+function olPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);if(OLPDFJS)return OLPDFJS;OLPDFJS=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';ok(window.pdfjsLib)};s.onerror=()=>{OLPDFJS=null;no()};document.head.appendChild(s)});return OLPDFJS}
+async function olPrevPdf(){const box=document.getElementById('olpdfprev');if(!box)return;box.innerHTML='<p class="sub" style="margin:0">Gerando a prévia…</p>';
+  try{const buf=olPdf().output('arraybuffer');const lib=await olPdfJs();const pdf=await lib.getDocument({data:buf}).promise;box.innerHTML='';
+    for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const w=Math.min(box.clientWidth||600,820);const vp0=pg.getViewport({scale:1});const sc=w/vp0.width*Math.min(2,window.devicePixelRatio||1);const vp=pg.getViewport({scale:sc});
+      const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;cv.style.cssText='width:100%;height:auto;display:block;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.18);margin-bottom:10px;background:#fff';box.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}}
+  catch(e){const url=URL.createObjectURL(olPdf().output('blob'));box.innerHTML='<iframe src="'+url+'" style="width:100%;height:70vh;border:0;border-radius:8px" title="Prévia do orçamento"></iframe><p class="sub">Se a prévia não aparecer, toque em Baixar PDF para conferir.</p>'}}
 function sheetOrcLentes(){const o=ui.ol,c=o.cid?S.clientes[o.cid]:null;
+  if(o.conferir){setTimeout(olPrevPdf,30);return sheetShell('Confira o orçamento antes de enviar','<div class="sec"><p class="sub" style="margin:0 0 8px">Vai para <b>'+esc(c?nomeUsa(c):o.nome)+'</b> ('+esc(c?c.whatsapp:o.tel)+') o PDF abaixo, com esta mensagem:</p><div class="card" style="padding:10px 12px;margin-bottom:12px">'+esc(olCaption())+'</div><div id="olpdfprev"></div></div>','<button class="btn primary" data-act="olconfirmar">Confirmar e enviar o PDF</button><button class="btn" data-act="olvoltar">Voltar e editar</button><button class="btn" data-act="olbaixar">Baixar PDF</button>')}
   const cli='<div class="sec"><h3>Cliente</h3>'+(c?'<div class="card" style="flex-direction:row;align-items:center;justify-content:space-between;padding:10px 12px"><span><b>'+esc(nomeUsa(c))+'</b>'+(c.whatsapp?' · '+esc(c.whatsapp):' · <span style="color:var(--warn,#B7791F)">sem WhatsApp</span>')+'</span><button class="btn sm ghost" data-act="olcli" data-c="">Trocar</button></div>':
     '<div class="field"><input type="search" id="ol-q" value="'+esc(o.q||'')+'" placeholder="Buscar cliente já cadastrado" autocomplete="off"></div><div id="olcl">'+olClientes()+'</div><div class="grid2" style="margin-top:8px"><div class="field"><span>Ou nome do cliente novo</span><input type="text" data-ol="nome" value="'+esc(o.nome||'')+'"></div><div class="field"><span>WhatsApp</span><input type="tel" inputmode="tel" data-ol="tel" value="'+esc(o.tel||'')+'"></div></div>')+'</div>';
   const sel='<div class="sec"><h3>Lentes do orçamento</h3>'+((o.itens||[]).length?'<div style="display:grid;gap:8px">'+o.itens.map((x,i)=>'<div class="card" style="gap:6px;padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(x.orig||x.nome)+'</b><button class="btn sm ghost" data-act="olrem" data-i="'+i+'" aria-label="Tirar lente">✕</button></div><div class="grid2"><label class="field"><span>Categoria</span><select data-oli="'+i+'|cat">'+Object.entries(OL_CAT).map(([k,v])=>'<option value="'+k+'"'+(x.cat===k?' selected':'')+'>'+v[1].replace('Lente ','')+'</option>').join('')+'</select></label><label class="field" style="grid-column:1/-1"><span>Nome que aparece para o cliente</span><input type="text" data-oli="'+i+'|nome" value="'+esc(x.nome)+'"></label><label class="field"><span>Preço para o cliente (R$)</span><input type="text" inputmode="decimal" data-oli="'+i+'|valor" value="'+esc(x.valor)+'"></label></div></div>').join('')+'</div>':'<p class="sub" style="margin:0 0 6px">Adicione uma lente de cada tipo (popular, semi digital e digital) para o cliente comparar.</p>')+
     '<div class="field" style="margin-top:8px"><input type="search" id="ol-lq" value="'+esc(o.lq||'')+'" placeholder="Buscar lente cadastrada (ex.: multi, foto, digital)" autocomplete="off"></div><div id="olls">'+olLentes()+'</div></div>';
   const ext='<div class="sec"><h3>Mais informações (opcional)</h3><div class="grid2"><label class="field"><span>Valor da armação (R$)</span><input type="text" inputmode="decimal" data-ol="arm" value="'+esc(o.arm||'')+'" placeholder="0,00"></label></div><label class="field"><span>Observação (pagamento, prazo, validade)</span><textarea data-ol="obs" rows="2">'+esc(o.obs||'')+'</textarea></label></div>';
-  const prev='<div class="sec"><h3>Mensagem que vai para o cliente</h3><pre id="olprev" style="white-space:pre-wrap;font:inherit;font-size:14px;background:var(--surface-2,#F4F6FA);border-radius:10px;padding:12px;margin:0">'+esc(olTexto())+'</pre></div>';
-  return sheetShell('Orçamento de lentes',cli+sel+ext+prev,'<button class="btn primary" data-act="olenviar">Enviar no WhatsApp</button><button class="btn" data-act="olcopiar">Copiar mensagem</button>')}
+  const prev='<div class="sec"><h3>Texto do orçamento (vai no PDF)</h3><pre id="olprev" style="white-space:pre-wrap;font:inherit;font-size:14px;background:var(--surface-2,#F4F6FA);border-radius:10px;padding:12px;margin:0">'+esc(olTexto())+'</pre></div>';
+  return sheetShell('Orçamento de lentes',cli+sel+ext+prev,'<button class="btn primary" data-act="olenviar">Conferir e enviar PDF no WhatsApp</button><button class="btn" data-act="olbaixar">Baixar PDF</button><button class="btn" data-act="olcopiar">Copiar mensagem</button>')}
 function olPrev(){const e=document.getElementById('olprev');if(e)e.textContent=olTexto()}
 document.addEventListener('input',e=>{const t=e.target;if(!ui.ol||!t)return;
   if(t.id==='ol-q'){ui.ol.q=t.value;const el=document.getElementById('olcl');if(el)el.innerHTML=olClientes();return}
@@ -4602,13 +4654,25 @@ Object.assign(A,{
   oladd(d){const l=S.lentes[d.l];if(!l)return;ui.ol.itens.push({lid:l.id,orig:l.nome,nome:olNomeCli(l.nome),valor:centsToStr(+l.valor||0),cat:olCat(l.nome)});renderSheet()},
   olrem(d){ui.ol.itens.splice(+d.i,1);renderSheet()},
   olcopiar(){const t=olTexto();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Mensagem copiada')).catch(()=>prompt('Copie a mensagem:',t))},
+  olvoltar(){ui.ol.conferir=false;renderSheet()},
+  olbaixar(){if(!window.jspdf)return toast('O gerador de PDF não carregou. Recarregue a página.');const D=olDados();if(!D.L.length)return toast('Adicione pelo menos uma lente');saveFile('Orcamento-lentes-'+(slug(D.nome)||'cliente')+'.pdf',olPdf().output('blob'),'PDF do orçamento baixado')},
+  async olconfirmar(d,b){const o=ui.ol,c=o.cid?S.clientes[o.cid]:null;if(!c||!c.whatsapp)return;if(b)b.disabled=true;
+    try{const blob=olPdf().output('blob');const path=OTICA.id+'/orcamentos/'+Date.now()+'/Orcamento-lentes-'+(slug(nomeUsa(c))||'cliente')+'.pdf';
+      const up=await sb.storage.from('ads-midia').upload(path,blob,{contentType:'application/pdf',upsert:false});if(up.error)throw new Error(up.error.message);
+      const url=sb.storage.from('ads-midia').getPublicUrl(path).data.publicUrl;
+      const r=await sb.rpc('wa_enfileirar_midia',{p_otica:OTICA.id,p_cliente:c.id,p_nome:c.nome||'',p_tipo:'orcamento',p_tel:c.whatsapp,p_texto:olCaption(),p_ref:'orclen:'+c.id+':'+Date.now(),p_midia:url});
+      if(r.error)throw new Error(r.error.message);
+      toast(r.data==='ok'?'Orçamento em PDF na fila do WhatsApp':r.data==='optout'?'Esse cliente pediu para não receber mensagens':r.data==='off'?'Mensagem de orçamento desligada no WhatsApp automático':'Não entrou na fila ('+r.data+')');
+      if(r.data==='ok'){ui.ol=null;closeSheet()}else if(b)b.disabled=false}
+    catch(e){if(b)b.disabled=false;toast('Não consegui enviar o PDF: '+e.message)}},
   olenviar(){const o=ui.ol;if(!o.itens.length){toast('Adicione pelo menos uma lente');return}
     let c=o.cid?S.clientes[o.cid]:null;
     if(!c){if(!String(o.nome||'').trim()||String(o.tel||'').replace(/\D/g,'').length<10){toast('Escolha o cliente ou preencha nome e WhatsApp');return}
       c=makeCliente({nome:o.nome,whatsapp:o.tel,cpf:'',endereco:'',nascimento:'',receitas:[]});S.clientes[c.id]=c;persist('clientes',c.id);o.cid=c.id}
     if(!c.whatsapp){toast('Esse cliente não tem WhatsApp. Use Copiar mensagem.');return}
     if(!waOn()){toast('WhatsApp automático desligado. Use Copiar mensagem.');return}
-    if(waEnq('orcamento',c,olTexto(),'orclen:'+c.id+':'+Date.now())){ui.ol=null;closeSheet()}}
+    if(!window.jspdf){toast('O gerador de PDF não carregou. Recarregue a página.');return}
+    o.conferir=true;renderSheet()}
 });
 function viewWa(){
   waGarante();const f=premFuWa();
@@ -5044,6 +5108,7 @@ function midiaHtml(m){
   if(!c.u)return '<div class="mid-load">Não foi possível abrir o arquivo agora.</div>';
   if(tp==='audio')return '<audio class="mid-au" controls preload="none" src="'+esc(c.u)+'"></audio>';
   if(tp==='video')return '<video class="mid-vi" controls preload="metadata" src="'+esc(c.u)+'"></video>';
+  if(tp==='documento'||/\.pdf(\?|#|$)/i.test(c.u))return '<a href="'+esc(c.u)+'" target="_blank" rel="noopener" class="btn sm" style="margin:4px 0">📄 Abrir PDF</a>';
   return '<a href="'+esc(c.u)+'" target="_blank" rel="noopener" class="mid-a"><img class="mid-im'+(tp==='figurinha'?' fig':'')+'" loading="lazy" src="'+esc(c.u)+'" alt="'+(tp==='figurinha'?'Figurinha':'Foto da conversa')+'"></a>';
 }
 function wcMsgs(){

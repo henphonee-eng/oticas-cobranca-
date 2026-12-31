@@ -271,16 +271,19 @@ async function main() {
       marcarSaindo(id);
       const video = !!midia && /\.mp4(\?|#|$)/i.test(midia);
       const audio = !!midia && /\.(ogg|opus|mp3|m4a|aac|wav)(\?|#|$)/i.test(midia);
+      const pdf = !!midia && /\.pdf(\?|#|$)/i.test(midia);
+      let nomeArq = 'documento.pdf';
+      if (pdf) { try { nomeArq = decodeURIComponent(new URL(midia).pathname.split('/').pop()) || nomeArq; } catch (e) { /* usa o padrão */ } }
       if (audio && texto && String(texto).trim()) await sock.sendMessage(jid, { text: texto });
       const mimeAudio = /\.(ogg|opus)/i.test(midia || '') ? 'audio/ogg; codecs=opus' : /\.mp3/i.test(midia || '') ? 'audio/mpeg' : /\.wav/i.test(midia || '') ? 'audio/wav' : 'audio/mp4';
-      const conteudoMsg = !midia ? { text: texto } : audio ? { audio: { url: midia }, mimetype: mimeAudio, ptt: /\.(ogg|opus)(\?|#|$)/i.test(midia) } : video ? { video: { url: midia }, mimetype: 'video/mp4', caption: texto || undefined } : { image: { url: midia }, caption: texto || undefined };
+      const conteudoMsg = !midia ? { text: texto } : pdf ? { document: { url: midia }, mimetype: 'application/pdf', fileName: nomeArq, caption: texto || undefined } : audio ? { audio: { url: midia }, mimetype: mimeAudio, ptt: /\.(ogg|opus)(\?|#|$)/i.test(midia) } : video ? { video: { url: midia }, mimetype: 'video/mp4', caption: texto || undefined } : { image: { url: midia }, caption: texto || undefined };
       const r = await sock.sendMessage(jid, conteudoMsg, id ? { messageId: id } : undefined);
       guardar(r);
       const wid = (r && r.key && r.key.id) || id;
       marcarSaindo(wid);
       log('Entregue ao WhatsApp: ' + jid + ' (id ' + (wid || '?') + ')');
       if (!manual) { try { await sock.sendPresenceUpdate('paused', jid); } catch (e) { /* ignora */ } }
-      api.registrar({ telefone: tel, deMim: true, texto: midia ? (video ? '🎬 Vídeo' : '📷 Foto') + (texto ? ': ' + texto : '') : texto, tipo: midia ? (video ? 'video' : 'foto') : 'texto', waId: wid, origem: manual ? 'sistema' : 'automatico' })
+      api.registrar({ telefone: tel, deMim: true, texto: midia ? (pdf ? '📄 ' + nomeArq : video ? '🎬 Vídeo' : '📷 Foto') + (texto ? ': ' + texto : '') : texto, tipo: midia ? (pdf ? 'documento' : video ? 'video' : 'foto') : 'texto', waId: wid, origem: manual ? 'sistema' : 'automatico' })
         .catch((e) => log('Não consegui guardar a conversa: ' + e.message));
     },
   };
